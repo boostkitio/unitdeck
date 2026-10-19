@@ -229,3 +229,19 @@ test("an earlier version of a quote is not the budget, even if it was accepted",
   expect(view.quote!._id).toBe(latest);
   expect(view.quotes.map((q: { _id: string }) => q._id)).toEqual([latest]);
 });
+
+test("a cost against a quote line stays linked when the quote gets a new version", async () => {
+  const { ids, asA } = await setup();
+  const { quoteId, crew } = await quoteWithBudget(asA, ids.project as never);
+  await asA.mutation(api.costs.add, {
+    projectId: ids.project,
+    quoteLineId: crew,
+    description: "DoP, two days",
+    amountPence: 160000,
+  });
+
+  await asA.mutation(api.quotes.newVersion, { id: quoteId });
+
+  const view = await asA.query(api.costs.forProject, { projectId: ids.project });
+  expect(view.costs[0].quoteLine).toBe("Director of Photography");
+});

@@ -1135,6 +1135,7 @@ export const newVersion = mutation({
       version: quote.version ?? 1,
       supersededById: copyId,
     });
+    await moveCostsToNewVersion(ctx, quote, copyId);
     return copyId;
   },
 });
@@ -1350,6 +1351,42 @@ async function copyQuote(
 }
 
 /** Copies one quote's lines and hand-set category totals onto another. */
+/**
+ * Costs recorded against a line of the earlier version follow that line onto
+ * the new version, so the cost tracker still knows what each was spent on.
+ */
+async function moveCostsToNewVersion(
+  ctx: MutationCtx,
+  quote: Doc<"quotes">,
+  copyId: Id<"quotes">
+) {
+  const projectId = quote.projectId;
+  if (!projectId) return;
+  const costs = (
+    await ctx.db
+      .query("projectCosts")
+      .withIndex("by_project", (q) => q.eq("projectId", projectId))
+      .collect()
+  ).filter((cost) => cost.quoteLineId !== undefined);
+  if (costs.length === 0) return;
+  const keyOf = (line: Doc<"quoteLines">) =>
+    `${line.category}|${line.section ?? ""}|${line.name}|${line.sortOrder ?? 0}`;
+  const [oldLines, newLines] = await Promise.all(
+    [quote._id, copyId].map((id) =>
+      ctx.db
+        .query("quoteLines")
+        .withIndex("by_quote", (q) => q.eq("quoteId", id))
+        .collect()
+    )
+  );
+  const newByKey = new Map(newLines.map((line) => [keyOf(line), line._id]));
+  const oldToNew = new Map(oldLines.map((line) => [line._id, newByKey.get(keyOf(line))]));
+  for (const cost of costs) {
+    const next = oldToNew.get(cost.quoteLineId!);
+    if (next) await ctx.db.patch(cost._id, { quoteLineId: next });
+  }
+}
+
 async function copyLines(ctx: MutationCtx, fromId: Id<"quotes">, copyId: Id<"quotes">) {
   for (const line of await ctx.db
     .query("quoteLines")

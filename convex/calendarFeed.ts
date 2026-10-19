@@ -97,7 +97,7 @@ export const feed = query({
     const since = new Date(Date.now() - 62 * 86_400_000).toISOString().slice(0, 10);
     const shootDays = await ctx.db
       .query("shootDays")
-      .withIndex("by_org", (q) => q.eq("orgId", org._id))
+      .withIndex("by_org_and_date", (q) => q.eq("orgId", org._id).gte("date", since))
       .take(4000);
 
     const places = new Map<Id<"locations">, string>();
