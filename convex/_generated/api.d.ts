@@ -58,6 +58,7 @@ import type * as projectClients from "../projectClients.js";
 import type * as projectCrew from "../projectCrew.js";
 import type * as projectEquipment from "../projectEquipment.js";
 import type * as projectFiles from "../projectFiles.js";
+import type * as projectUpdates from "../projectUpdates.js";
 import type * as projects from "../projects.js";
 import type * as quotes from "../quotes.js";
 import type * as rateCard from "../rateCard.js";
@@ -125,6 +126,7 @@ declare const fullApi: ApiFromModules<{
   projectCrew: typeof projectCrew;
   projectEquipment: typeof projectEquipment;
   projectFiles: typeof projectFiles;
+  projectUpdates: typeof projectUpdates;
   projects: typeof projects;
   quotes: typeof quotes;
   rateCard: typeof rateCard;
