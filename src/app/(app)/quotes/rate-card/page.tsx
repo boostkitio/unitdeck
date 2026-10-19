@@ -135,6 +135,9 @@ export default function RateCardPage() {
           <Button variant="ghost" size="sm" render={<Link href="/quotes" />}>
             Back to quotes
           </Button>
+          <Button variant="secondary" size="sm" render={<Link href="/quotes/rate-card/clients" />}>
+            Client rates
+          </Button>
           <RebuildDialog
             onRebuild={async () => {
               const result = await rebuild({});

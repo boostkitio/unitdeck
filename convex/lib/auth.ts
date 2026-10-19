@@ -26,6 +26,22 @@ export function clerkOrgIdFromIdentity(identity: Record<string, unknown>): strin
   return null;
 }
 
+/**
+ * Whether the caller is an admin of the active Clerk organisation.
+ *
+ * Read from the token, like the organisation id: `org_role` ("org:admin") in
+ * the legacy claims, or `o.rol` ("admin") in the compressed shape.
+ */
+export function isOrgAdmin(identity: Record<string, unknown>): boolean {
+  if (identity.org_role === "org:admin") return true;
+  const o = identity.o;
+  if (o && typeof o === "object" && "rol" in o) {
+    const rol = (o as { rol: unknown }).rol;
+    return rol === "admin" || rol === "org:admin";
+  }
+  return false;
+}
+
 export async function requireOrg(ctx: QueryCtx | MutationCtx) {
   const identity = await requireIdentity(ctx);
   const clerkOrgId = clerkOrgIdFromIdentity(identity as unknown as Record<string, unknown>);

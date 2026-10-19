@@ -166,6 +166,12 @@ export default defineSchema({
     /** What a derived rate is rounded up to. £5 in the sheet. */
     roundToPence: v.number(),
     discountPence: v.optional(v.number()),
+    /**
+     * The client rate card these lines were priced from, and its name as it
+     * read at the time. Absent means the main rate card at the margins.
+     */
+    clientRateCardId: v.optional(v.id("clientRateCards")),
+    rateCardLabel: v.optional(v.string()),
     issuedAt: v.optional(v.number()),
     acceptedAt: v.optional(v.number()),
     declinedAt: v.optional(v.number()),
@@ -205,6 +211,59 @@ export default defineSchema({
   })
     .index("by_org", ["orgId"])
     .index("by_quote", ["quoteId"]),
+
+  /**
+   * A client's own rates: price overrides on top of the main rate card.
+   *
+   * Not a copy of the card, so there is nothing to keep in step with it and
+   * no way to end up with a dozen slightly different cards. One per client.
+   * It is a draft until an org admin approves it, and only an approved card
+   * prices new quote lines. Editing an approved card puts it back to a draft.
+   */
+  clientRateCards: defineTable({
+    orgId: v.id("organisations"),
+    clientId: v.id("clients"),
+    status: v.union(v.literal("draft"), v.literal("approved")),
+    /** Who last changed it, by Clerk user id. */
+    updatedBy: v.optional(v.string()),
+    approvedBy: v.optional(v.string()),
+    approvedAt: v.optional(v.number()),
+  })
+    .index("by_org", ["orgId"])
+    .index("by_org_and_client", ["orgId", "clientId"]),
+
+  /** One override: this client pays this rate for this rate card line. */
+  clientRateCardItems: defineTable({
+    orgId: v.id("organisations"),
+    rateCardId: v.id("clientRateCards"),
+    itemId: v.id("rateCardItems"),
+    /** What the client is charged per unit, in pence. */
+    ratePence: v.number(),
+  })
+    .index("by_rate_card", ["rateCardId"])
+    .index("by_rate_card_and_item", ["rateCardId", "itemId"]),
+
+  /**
+   * What was actually spent on a production, against the quote's budget.
+   * The category and section are those of the quote, so the two line up.
+   */
+  projectCosts: defineTable({
+    orgId: v.id("organisations"),
+    projectId: v.id("projects"),
+    category: quoteCategoryValidator,
+    section: v.optional(v.string()),
+    /** The quote line this is spent against, if it is against one. */
+    quoteLineId: v.optional(v.id("quoteLines")),
+    supplier: v.optional(v.string()),
+    description: v.string(),
+    amountPence: v.number(),
+    /** The day it was incurred, as YYYY-MM-DD. */
+    incurredOn: v.optional(v.string()),
+    notes: v.optional(v.string()),
+    createdBy: v.optional(v.string()),
+  })
+    .index("by_org", ["orgId"])
+    .index("by_project", ["projectId"]),
 
   /**
    * A category total the producer has set by hand, to land the quote on a

@@ -22,6 +22,7 @@ import { CellInput } from "@/components/quotes/cell-input";
 import { SyncedInput, SyncedTextarea } from "@/components/synced-text-field";
 import { saveStateLabel, useSyncedField } from "@/lib/use-debounced-save";
 import { AddLineDialog } from "@/components/quotes/add-line-dialog";
+import { QuoteRateCardNote } from "@/components/quotes/rate-card-note";
 import { QuoteStatusChip } from "../page";
 import { formatPence, bpInput, parsePercent, parsePounds, poundsInput } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -167,6 +168,7 @@ function QuoteEditor({ quoteId, data }: { quoteId: Id<"quotes">; data: QuoteData
             )}
             {quote.clientName ? ` · ${quote.clientName}` : ""}
           </p>
+          <QuoteRateCardNote quoteId={quoteId} />
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Select
