@@ -58,6 +58,9 @@ export default defineSchema({
         // or sync off, and nothing is written at all.
         calendarDomain: v.optional(v.string()),
         calendarSync: v.optional(v.boolean()),
+        // Where the client can read the full terms and conditions. Printed
+        // on every quote when set.
+        termsUrl: v.optional(v.string()),
       })
     ),
   }).index("by_clerk_org", ["clerkOrgId"]),
@@ -157,6 +160,10 @@ export default defineSchema({
     deliverables: v.optional(v.string()),
     /** The caveats chosen for this quote, in the order they are printed. */
     caveats: v.optional(v.array(v.string())),
+    /** Printed on the client copy, as a paragraph under the caveats. */
+    clientNotes: v.optional(v.string()),
+    /** For the team only. Never on the client copy or the PDF. */
+    internalNotes: v.optional(v.string()),
     // Margins in basis points, so 10% is 1000. Integers, for the same reason
     // money is in pence.
     contingencyBp: v.number(),

@@ -60,6 +60,36 @@ export const updateSettings = mutation({
   },
 });
 
+/**
+ * Sets, or clears with a blank, the link to the terms and conditions that
+ * every quote carries.
+ */
+export const setTermsUrl = mutation({
+  args: { termsUrl: v.string() },
+  handler: async (ctx, args) => {
+    const { org } = await requireOrg(ctx);
+    const termsUrl = normaliseTermsUrl(args.termsUrl);
+    if (termsUrl === "invalid") throw new Error("That does not look like a web address.");
+    await ctx.db.patch(org._id, { settings: { ...org.settings, termsUrl: termsUrl ?? undefined } });
+    return null;
+  },
+});
+
+/** A web address to store: blank is nothing, no scheme gets https. */
+export function normaliseTermsUrl(raw: string): string | null | "invalid" {
+  const trimmed = raw.trim();
+  if (trimmed === "") return null;
+  const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    const url = new URL(withScheme);
+    if (url.protocol !== "https:" && url.protocol !== "http:") return "invalid";
+    if (!url.hostname.includes(".")) return "invalid";
+    return url.toString();
+  } catch {
+    return "invalid";
+  }
+}
+
 export const generateLogoUploadUrl = mutation({
   args: {},
   handler: async (ctx) => {
@@ -92,6 +122,7 @@ export const settingsView = query({
       invoicing: org.settings?.invoicing,
       confidentialByDefault: org.settings?.confidentialByDefault,
       releaseWording: org.settings?.releaseWording,
+      termsUrl: org.settings?.termsUrl,
       logoUrl,
     };
   },
