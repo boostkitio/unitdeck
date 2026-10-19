@@ -22,6 +22,7 @@ import { CellInput } from "@/components/quotes/cell-input";
 import { SyncedInput, SyncedTextarea } from "@/components/synced-text-field";
 import { saveStateLabel, useSyncedField } from "@/lib/use-debounced-save";
 import { AddLineDialog } from "@/components/quotes/add-line-dialog";
+import { QuoteExportButtons } from "@/components/quotes/quote-export-buttons";
 import { QuoteStatusChip } from "../page";
 import { formatPence, bpInput, parsePercent, parsePounds, poundsInput } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -220,6 +221,10 @@ function QuoteEditor({ quoteId, data }: { quoteId: Id<"quotes">; data: QuoteData
           <Button variant="secondary" size="sm" render={<Link href={quoteViewHref(quote)} />}>
             Client copy
           </Button>
+          <QuoteExportButtons
+            quote={{ lines: data.lines, byCategory: data.byCategory, totals, vatBp: quote.vatBp }}
+            fileName={quote.number}
+          />
           <Button
             variant="secondary"
             size="sm"
