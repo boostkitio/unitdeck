@@ -989,6 +989,146 @@ test("another account sees no versions of your quote", async () => {
 });
 
 // ---------------------------------------------------------------------------
+// Templates
+// ---------------------------------------------------------------------------
+
+async function aTemplate(asA: Awaited<ReturnType<typeof setup>>["asA"], projectId?: Id<"projects">) {
+  const source = await asA.mutation(api.quotes.create, { projectId, title: "GS package" });
+  await priced(asA, source);
+  await asA.mutation(api.quotes.update, { id: source, profitBp: 500 });
+  const template = await asA.mutation(api.quotes.saveAsTemplate, {
+    id: source,
+    name: "GS package",
+    description: "Two-day shoot with a small crew",
+  });
+  return { source, template };
+}
+
+test("a template is listed by name and description, and is not a live quote", async () => {
+  const { ids, asA } = await setup();
+  const { source, template } = await aTemplate(asA, ids.project);
+
+  const templates = await asA.query(api.quotes.listTemplates, {});
+  expect(templates).toHaveLength(1);
+  expect(templates[0]).toMatchObject({
+    _id: template,
+    name: "GS package",
+    description: "Two-day shoot with a small crew",
+    pricedLineCount: 1,
+  });
+
+  // The quote it came from is still the only live one, on the production.
+  expect((await asA.query(api.quotes.list, {})).map((q) => q._id)).toEqual([source]);
+  expect((await asA.query(api.quotes.listForProject, { projectId: ids.project })).map((q) => q._id)).toEqual([
+    source,
+  ]);
+  expect(await asA.query(api.quotes.listUnattached, {})).toEqual([]);
+  expect(await asA.query(api.quotes.list, { archivedOnly: true })).toEqual([]);
+});
+
+test("a template counts in no total, whether or not it carries lines", async () => {
+  const { ids, asA } = await setup();
+  const { source } = await aTemplate(asA, ids.project);
+  const live = await asA.query(api.quotes.get, { id: source });
+  const onProject = await asA.query(api.quotes.listForProject, { projectId: ids.project });
+  expect(onProject.reduce((sum, q) => sum + q.totals.netTotal, 0)).toBe(live!.totals.netTotal);
+});
+
+test("a template has no client and no production", async () => {
+  const { ids, asA } = await setup();
+  const { template } = await aTemplate(asA, ids.project);
+  const loaded = await asA.query(api.quotes.get, { id: template });
+  expect(loaded!.quote.isTemplate).toBe(true);
+  expect(loaded!.quote.clientName).toBeUndefined();
+  expect(loaded!.quote.projectId).toBeUndefined();
+  await expect(
+    asA.mutation(api.quotes.setProject, { id: template, projectId: ids.project })
+  ).rejects.toThrow(/template/i);
+  await expect(asA.mutation(api.projects.createFromQuote, { quoteId: template })).rejects.toThrow(
+    /template/i
+  );
+});
+
+test("a quote started from a template copies its lines and margins", async () => {
+  const { ids, asA } = await setup();
+  const { template } = await aTemplate(asA);
+
+  const quoteId = await asA.mutation(api.quotes.create, {
+    projectId: ids.project,
+    templateId: template,
+  });
+  const quote = await asA.query(api.quotes.get, { id: quoteId });
+  const from = await asA.query(api.quotes.get, { id: template });
+
+  expect(quote!.quote.isTemplate).toBeUndefined();
+  expect(quote!.quote.profitBp).toBe(500);
+  expect(quote!.quote.clientName).toBe("Alan");
+  expect(quote!.lines.map((l) => l.name)).toEqual(from!.lines.map((l) => l.name));
+  expect(quote!.totals.netTotal).toBe(from!.totals.netTotal);
+
+  // Editing the new quote leaves the template as it was.
+  await asA.mutation(api.quotes.updateLine, { id: quote!.lines[0]._id, pax: 9 });
+  expect((await asA.query(api.quotes.get, { id: template }))!.lines[0].pax).toBe(1);
+  // And it is a live quote now.
+  expect((await asA.query(api.quotes.list, {})).map((q) => q._id)).toContain(quoteId);
+});
+
+test("a template can be renamed, and needs a name", async () => {
+  const { asA } = await setup();
+  const { source, template } = await aTemplate(asA);
+  await asA.mutation(api.quotes.updateTemplate, { id: template, name: "GS two day", description: " " });
+  const [row] = await asA.query(api.quotes.listTemplates, {});
+  expect(row.name).toBe("GS two day");
+  expect(row.description).toBeNull();
+
+  await expect(asA.mutation(api.quotes.updateTemplate, { id: template, name: " " })).rejects.toThrow(
+    /name/i
+  );
+  // A live quote is not a template.
+  await expect(asA.mutation(api.quotes.updateTemplate, { id: source, name: "Nope" })).rejects.toThrow(
+    /not found/i
+  );
+  await expect(asA.mutation(api.quotes.saveAsTemplate, { id: source, name: "" })).rejects.toThrow(/name/i);
+});
+
+test("a template can be deleted without archiving it first, a quote cannot", async () => {
+  const { asA } = await setup();
+  const { source, template } = await aTemplate(asA);
+  await asA.mutation(api.quotes.remove, { id: template });
+  expect(await asA.query(api.quotes.listTemplates, {})).toEqual([]);
+  await expect(asA.mutation(api.quotes.remove, { id: source })).rejects.toThrow(/archive/i);
+});
+
+test("a template cannot be sent", async () => {
+  const { t, asA } = await setup();
+  const { template } = await aTemplate(asA);
+  const fileId = await t.run(async (ctx) => ctx.storage.store(new Blob(["pdf"])));
+  await expect(
+    asA.mutation(api.quotes.sendToClient, {
+      id: template,
+      to: "a@b.co",
+      fileId,
+      fileName: "x.pdf",
+    })
+  ).rejects.toThrow(/template/i);
+});
+
+test("templates belong to one account", async () => {
+  const { ids, asA, asB } = await setup();
+  const { template } = await aTemplate(asA);
+  expect(await asB.query(api.quotes.listTemplates, {})).toEqual([]);
+  await expect(asB.mutation(api.quotes.create, { templateId: template })).rejects.toThrow(
+    /template not found/i
+  );
+  await expect(asB.mutation(api.quotes.saveAsTemplate, { id: template, name: "Mine" })).rejects.toThrow(
+    /not found/i
+  );
+  await expect(
+    asA.mutation(api.quotes.create, { projectId: ids.project, templateId: ids.project as unknown as Id<"quotes"> })
+  ).rejects.toThrow();
+});
+
+// ---------------------------------------------------------------------------
 // Archiving, and whose name goes on the client copy
 // ---------------------------------------------------------------------------
 

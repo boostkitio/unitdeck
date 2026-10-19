@@ -122,7 +122,7 @@ export const listForProject = query({
           .query("quotes")
           .withIndex("by_project", (q) => q.eq("projectId", args.projectId))
           .collect()
-      ).filter((q) => q.archived !== true)
+      ).filter((q) => q.archived !== true && q.isTemplate !== true)
     );
 
     const out = [];
@@ -161,7 +161,10 @@ export const list = query({
       .withIndex("by_org", (q) => q.eq("orgId", org._id))
       .collect();
     const quotes = withoutSuperseded(
-      all.filter((q) => (args.archivedOnly ? q.archived === true : q.archived !== true))
+      all.filter(
+        (q) =>
+          q.isTemplate !== true && (args.archivedOnly ? q.archived === true : q.archived !== true)
+      )
     );
     // How many versions each family has, archived ones included, so a row can
     // say "version 2 of 3".
@@ -373,9 +376,16 @@ export const create = mutation({
     title: v.optional(v.string()),
     number: v.optional(v.string()),
     quoteType: v.optional(v.string()),
+    /** Start from a template's lines and margins instead of the blank rate card. */
+    templateId: v.optional(v.id("quotes")),
   },
   handler: async (ctx, args) => {
     const { identity, org } = await requireOrg(ctx);
+
+    const template = args.templateId ? await ctx.db.get(args.templateId) : null;
+    if (args.templateId && (!template || template.orgId !== org._id || !template.isTemplate)) {
+      throw new Error("Template not found");
+    }
 
     const project = args.projectId ? await ctx.db.get(args.projectId) : null;
     if (args.projectId && (!project || project.orgId !== org._id)) {
@@ -437,6 +447,23 @@ export const create = mutation({
       ...DEFAULT_MARGINS,
       discountPence: 0,
     });
+
+    // From a template, the lines come across as the template has them, with
+    // the margins and terms it was written on. The client, production and
+    // caveats stay this quote's own.
+    if (template) {
+      await ctx.db.patch(quoteId, {
+        contingencyBp: template.contingencyBp,
+        profitBp: template.profitBp,
+        insuranceBp: template.insuranceBp,
+        vatBp: template.vatBp,
+        roundToPence: template.roundToPence,
+        discountPence: template.discountPence,
+        deliverables: template.deliverables,
+      });
+      await copyLines(ctx, template._id, quoteId);
+      return quoteId;
+    }
 
     // Every line on the rate card comes onto the quote, priced but with
     // nothing against it. Pricing then means filling in how many and how long,
@@ -538,7 +565,9 @@ export const listUnattached = query({
 
     const out = [];
     for (const quote of withoutSuperseded(
-      quotes.filter((q) => q.projectId === undefined && q.archived !== true)
+      quotes.filter(
+        (q) => q.projectId === undefined && q.archived !== true && q.isTemplate !== true
+      )
     )) {
       const [lines, overrides] = await Promise.all([
         ctx.db
@@ -588,6 +617,7 @@ export const setProject = mutation({
 
     const project = await ctx.db.get(args.projectId);
     if (!project || project.orgId !== org._id) throw new Error("Project not found");
+    if (quote.isTemplate) throw new Error("A template cannot go on a production. Start a quote from it.");
 
     const patch: Record<string, unknown> = { projectId: args.projectId };
     if (quote.clientId === undefined && project.clientId !== undefined) {
@@ -729,7 +759,8 @@ export const remove = mutation({
     if (!quote || quote.orgId !== org._id) throw new Error("Quote not found");
     // The list only offers this beside an archived quote. The same rule here,
     // so a live quote cannot be removed by calling the mutation directly.
-    if (quote.archived !== true) {
+    // A template is not a record of anything offered, so it can go directly.
+    if (quote.archived !== true && quote.isTemplate !== true) {
       throw new Error("Archive the quote before deleting it");
     }
     // Deleting the latest version puts the one before it back in charge.
@@ -1112,6 +1143,98 @@ export const duplicate = mutation({
   },
 });
 
+// ---------------------------------------------------------------------------
+// Templates
+// ---------------------------------------------------------------------------
+
+function cleanTemplateText(name: string, description: string | undefined) {
+  const templateName = name.trim();
+  if (templateName.length === 0) throw new Error("Name the template");
+  return { templateName, templateDescription: description?.trim() || undefined };
+}
+
+/**
+ * Keeps a copy of a quote as a template, to start others from.
+ *
+ * A copy rather than the quote itself, so the quote stays where it is, on its
+ * production and counted in its totals. The template is not for any client,
+ * so it takes none, and it is on no production.
+ */
+export const saveAsTemplate = mutation({
+  args: { id: v.id("quotes"), name: v.string(), description: v.optional(v.string()) },
+  handler: async (ctx, args) => {
+    const { identity } = await requireOrg(ctx);
+    const { org, quote } = await loadQuote(ctx, args.id, { allowSuperseded: true });
+    const text = cleanTemplateText(args.name, args.description);
+    const number = await nextNumber(ctx, org._id, text.templateName);
+    const templateId = await copyQuote(ctx, quote, {
+      number,
+      title: text.templateName,
+      projectId: undefined,
+      createdBy: identity.subject,
+      ownerId: identity.subject,
+    });
+    await ctx.db.patch(templateId, {
+      ...text,
+      isTemplate: true,
+      clientId: undefined,
+      clientName: undefined,
+      clientContact: undefined,
+    });
+    return templateId;
+  },
+});
+
+/** Renames a template or rewrites what it says it is for. */
+export const updateTemplate = mutation({
+  args: { id: v.id("quotes"), name: v.string(), description: v.optional(v.string()) },
+  handler: async (ctx, args) => {
+    const { org } = await requireOrg(ctx);
+    const quote = await ctx.db.get(args.id);
+    if (!quote || quote.orgId !== org._id || !quote.isTemplate) {
+      throw new Error("Template not found");
+    }
+    const text = cleanTemplateText(args.name, args.description);
+    await ctx.db.patch(args.id, { ...text, title: text.templateName });
+    return null;
+  },
+});
+
+/** The templates, by name, for choosing one when starting a quote. */
+export const listTemplates = query({
+  args: {},
+  handler: async (ctx) => {
+    const { org } = await requireOrg(ctx);
+    const all = await ctx.db
+      .query("quotes")
+      .withIndex("by_org", (q) => q.eq("orgId", org._id))
+      .collect();
+
+    const out = [];
+    for (const template of all.filter((q) => q.isTemplate === true)) {
+      const [lines, overrides] = await Promise.all([
+        ctx.db
+          .query("quoteLines")
+          .withIndex("by_quote", (q) => q.eq("quoteId", template._id))
+          .collect(),
+        ctx.db
+          .query("quoteCategoryOverrides")
+          .withIndex("by_quote", (q) => q.eq("quoteId", template._id))
+          .collect(),
+      ]);
+      out.push({
+        _id: template._id,
+        number: template.number,
+        name: template.templateName ?? template.title ?? template.number,
+        description: template.templateDescription ?? null,
+        pricedLineCount: lines.filter((l) => l.pax > 0 && l.unitAmount > 0).length,
+        netTotal: totalsFor(template, lines, overrides).netTotal,
+      });
+    }
+    return out.sort((a, b) => a.name.localeCompare(b.name));
+  },
+});
+
 /** Writes a draft copy of a quote, its lines and its hand-set totals. */
 async function copyQuote(
   ctx: MutationCtx,
@@ -1154,9 +1277,15 @@ async function copyQuote(
     discountPence: quote.discountPence,
   });
 
+  await copyLines(ctx, quote._id, copyId);
+  return copyId;
+}
+
+/** Copies one quote's lines and hand-set category totals onto another. */
+async function copyLines(ctx: MutationCtx, fromId: Id<"quotes">, copyId: Id<"quotes">) {
   for (const line of await ctx.db
     .query("quoteLines")
-    .withIndex("by_quote", (q) => q.eq("quoteId", quote._id))
+    .withIndex("by_quote", (q) => q.eq("quoteId", fromId))
     .collect()) {
     await ctx.db.insert("quoteLines", {
       orgId: line.orgId,
@@ -1177,7 +1306,7 @@ async function copyQuote(
   }
   for (const o of await ctx.db
     .query("quoteCategoryOverrides")
-    .withIndex("by_quote", (q) => q.eq("quoteId", quote._id))
+    .withIndex("by_quote", (q) => q.eq("quoteId", fromId))
     .collect()) {
     await ctx.db.insert("quoteCategoryOverrides", {
       orgId: o.orgId,
@@ -1186,8 +1315,6 @@ async function copyQuote(
       totalPence: o.totalPence,
     });
   }
-
-  return copyId;
 }
 
 /**
@@ -1399,6 +1526,7 @@ export const sendToClient = mutation({
     const { org } = await requireOrg(ctx);
     const quote = await ctx.db.get(args.id);
     if (!quote || quote.orgId !== org._id) throw new Error("Quote not found");
+    if (quote.isTemplate) throw new Error("A template cannot be sent. Start a quote from it first.");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(args.to.trim())) {
       throw new Error("That does not look like an email address");
     }

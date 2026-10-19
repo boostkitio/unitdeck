@@ -23,6 +23,7 @@ import { SyncedInput, SyncedTextarea } from "@/components/synced-text-field";
 import { saveStateLabel, useSyncedField } from "@/lib/use-debounced-save";
 import { AddLineDialog } from "@/components/quotes/add-line-dialog";
 import { QuoteVersions } from "@/components/quotes/quote-versions";
+import { SaveAsTemplateButton, TemplateBanner } from "@/components/quotes/quote-templates";
 import { QuoteExportButtons } from "@/components/quotes/quote-export-buttons";
 import { QuoteStatusChip } from "../page";
 import { formatPence, bpInput, parsePercent, parsePounds, poundsInput } from "@/lib/money";
@@ -118,6 +119,7 @@ function QuoteEditor({ quoteId, data }: { quoteId: Id<"quotes">; data: QuoteData
           Archived quote — kept for reference. Restore it from the button above, or delete it for good from the Quotes tab.
         </div>
       )}
+      {quote.isTemplate && <TemplateBanner name={quote.templateName ?? quote.number} />}
       <QuoteVersions quoteId={quoteId} />
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -148,8 +150,9 @@ function QuoteEditor({ quoteId, data }: { quoteId: Id<"quotes">; data: QuoteData
               <Link href={projectHref(data.project)} className="hover:underline">
                 {data.project.name}
               </Link>
-            ) : quote.archived ? (
-              // An archived quote is kept, not turned into a job.
+            ) : quote.archived || quote.isTemplate ? (
+              // An archived quote is kept, not turned into a job, and a
+              // template is something to start quotes from.
               "Not on a production yet"
             ) : (
               // A quote is usually written before there is a job. Creating
@@ -258,6 +261,12 @@ function QuoteEditor({ quoteId, data }: { quoteId: Id<"quotes">; data: QuoteData
           >
             Duplicate
           </Button>
+          {!quote.isTemplate && (
+            <SaveAsTemplateButton
+              quoteId={quoteId}
+              suggestedName={quote.title ?? quote.clientName ?? ""}
+            />
+          )}
           {/* Red, the same as archiving a production or a location. Deleting is
               not offered here at all: it lives beside the archived quote on the
               Quotes tab, so getting rid of one takes going to look for it. */}

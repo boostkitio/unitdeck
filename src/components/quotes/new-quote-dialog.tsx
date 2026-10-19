@@ -26,6 +26,7 @@ import {
 import { quoteHref } from "@/lib/routes";
 
 const NOBODY = "nobody";
+const BLANK = "blank";
 
 /**
  * Starting a quote.
@@ -44,6 +45,8 @@ export function NewQuoteDialog({ onClose }: { onClose: () => void }) {
   const [title, setTitle] = useState("");
   const [quoteType, setQuoteType] = useState("Ballpark");
   const [saving, setSaving] = useState(false);
+  const templates = useQuery(api.quotes.listTemplates, {});
+  const [templateId, setTemplateId] = useState<string>(BLANK);
 
   async function start() {
     setSaving(true);
@@ -52,6 +55,7 @@ export function NewQuoteDialog({ onClose }: { onClose: () => void }) {
         clientId: clientId === NOBODY ? undefined : (clientId as Id<"clients">),
         title: title.trim() || undefined,
         quoteType,
+        templateId: templateId === BLANK ? undefined : (templateId as Id<"quotes">),
       });
       router.push(quoteHref(id));
     } catch (err) {
@@ -72,6 +76,35 @@ export function NewQuoteDialog({ onClose }: { onClose: () => void }) {
           <DialogTitle>New quote</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-2">
+          {/* Only offered once there is a template to choose. */}
+          {templates && templates.length > 0 && (
+            <div className="space-y-2">
+              <Label>Start from</Label>
+              <Select value={templateId} onValueChange={(v) => v && setTemplateId(v)}>
+                <SelectTrigger className="w-full">
+                  <SelectValue>
+                    {templateId === BLANK
+                      ? "A blank quote, with the whole rate card"
+                      : (templates.find((t) => t._id === templateId)?.name ?? "A blank quote")}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={BLANK}>A blank quote, with the whole rate card</SelectItem>
+                  {templates.map((template) => (
+                    <SelectItem key={template._id} value={template._id}>
+                      {template.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {templateId !== BLANK && (
+                <p className="text-xs text-muted-foreground">
+                  {templates.find((t) => t._id === templateId)?.description ??
+                    "Its lines and margins are copied across."}
+                </p>
+              )}
+            </div>
+          )}
           <div className="space-y-2">
             <Label htmlFor="quote-title">What is it for</Label>
             <Input

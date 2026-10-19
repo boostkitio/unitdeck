@@ -179,6 +179,14 @@ export default defineSchema({
     rootQuoteId: v.optional(v.id("quotes")),
     version: v.optional(v.number()),
     supersededById: v.optional(v.id("quotes")),
+    /**
+     * A template: a quote kept to start others from, with the name and
+     * description it is picked by. Never listed among live quotes or counted
+     * in any total, and never put on a production or sent.
+     */
+    isTemplate: v.optional(v.boolean()),
+    templateName: v.optional(v.string()),
+    templateDescription: v.optional(v.string()),
   })
     .index("by_org", ["orgId"])
     .index("by_org_and_number", ["orgId", "number"])

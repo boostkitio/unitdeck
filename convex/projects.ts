@@ -302,6 +302,9 @@ export const createFromQuote = mutation({
     if (quote.archived) {
       throw new Error("Restore this quote before making a production from it");
     }
+    if (quote.isTemplate) {
+      throw new Error("A template cannot become a production. Start a quote from it first.");
+    }
 
     const name = quote.title?.trim() || quote.number.trim();
     if (name.length === 0) throw new Error("Project name is required");
