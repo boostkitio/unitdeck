@@ -25,6 +25,12 @@ import {
   type QuoteLine,
 } from "./lib/quoteMath";
 import { Doc, Id } from "./_generated/dataModel";
+import {
+  approvedRateLookup,
+  lookupForQuote,
+  rateCardLabel,
+  resolveRate,
+} from "./lib/clientRates";
 
 /**
  * Quotes.
@@ -386,9 +392,14 @@ export const create = mutation({
       (typeof identity.name === "string" ? identity.name.trim() : "") ||
       undefined;
 
+    // A client with an approved rate card is quoted from it.
+    const clientRates = await approvedRateLookup(ctx, org._id, clientId);
+
     const quoteId = await ctx.db.insert("quotes", {
       orgId: org._id,
       projectId: args.projectId,
+      clientRateCardId: clientRates?.card._id,
+      rateCardLabel: clientRates && client ? rateCardLabel(client.name) : undefined,
       title,
       number,
       status: "draft",
@@ -427,6 +438,12 @@ export const create = mutation({
       .filter((i) => !i.archived)
       .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))) {
       sortOrder += 1;
+      const priced = resolveRate(
+        item,
+        clientRates?.lookup ?? null,
+        margins,
+        DEFAULT_MARGINS.roundToPence
+      );
       await ctx.db.insert("quoteLines", {
         orgId: org._id,
         quoteId,
@@ -438,7 +455,8 @@ export const create = mutation({
         pax: 0,
         unitAmount: 0,
         costPence: item.costPence,
-        ratePence: rateFromCost(item.costPence, margins, DEFAULT_MARGINS.roundToPence),
+        ratePence: priced.ratePence,
+        rateOverridden: priced.fromClientCard ? true : undefined,
         sortOrder,
       });
     }
@@ -779,10 +797,12 @@ export const addFromRateCard = mutation({
     const { org, quote } = await loadQuote(ctx, args.quoteId);
     let sortOrder = await nextSortOrder(ctx, args.quoteId);
     let added = 0;
+    const clientRates = await lookupForQuote(ctx, quote);
 
     for (const itemId of args.itemIds) {
       const item = await ctx.db.get(itemId);
       if (!item || item.orgId !== org._id) continue;
+      const priced = resolveRate(item, clientRates, marginsOf(quote), quote.roundToPence);
       await ctx.db.insert("quoteLines", {
         orgId: org._id,
         quoteId: args.quoteId,
@@ -794,7 +814,8 @@ export const addFromRateCard = mutation({
         pax: args.pax ?? 1,
         unitAmount: args.unitAmount ?? 1,
         costPence: item.costPence,
-        ratePence: rateFromCost(item.costPence, marginsOf(quote), quote.roundToPence),
+        ratePence: priced.ratePence,
+        rateOverridden: priced.fromClientCard ? true : undefined,
         sortOrder: sortOrder++,
       });
       added++;
@@ -917,11 +938,17 @@ export const repriceLines = mutation({
       .withIndex("by_quote", (q) => q.eq("quoteId", args.quoteId))
       .collect();
 
+    // A line the client's rate card sets stays at that rate; the margins only
+    // move the lines the card says nothing about.
+    const clientRates = await lookupForQuote(ctx, quote);
     let repriced = 0;
     for (const line of lines) {
-      const ratePence = rateFromCost(line.costPence, marginsOf(quote), quote.roundToPence);
-      if (ratePence === line.ratePence) continue;
-      await ctx.db.patch(line._id, { ratePence, rateOverridden: undefined });
+      const priced = resolveRate(line, clientRates, marginsOf(quote), quote.roundToPence);
+      if (priced.ratePence === line.ratePence) continue;
+      await ctx.db.patch(line._id, {
+        ratePence: priced.ratePence,
+        rateOverridden: priced.fromClientCard ? true : undefined,
+      });
       repriced++;
     }
     return { repriced };
@@ -1022,6 +1049,8 @@ async function copyQuote(
     vatBp: quote.vatBp,
     roundToPence: quote.roundToPence,
     discountPence: quote.discountPence,
+    clientRateCardId: quote.clientRateCardId,
+    rateCardLabel: quote.rateCardLabel,
   });
 
   for (const line of await ctx.db
@@ -1172,12 +1201,14 @@ export const rebuildLines = mutation({
     };
     let sortOrder = lines.reduce((max, line) => Math.max(max, line.sortOrder ?? 0), 0);
     let added = 0;
+    const clientRates = await lookupForQuote(ctx, quote);
     for (const item of card
       .filter((i) => !i.archived)
       .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))) {
       if (kept.has(lineKey(item.section, item.name))) continue;
       sortOrder += 1;
       added += 1;
+      const priced = resolveRate(item, clientRates, margins, quote.roundToPence);
       await ctx.db.insert("quoteLines", {
         orgId: org._id,
         quoteId: args.id,
@@ -1189,7 +1220,8 @@ export const rebuildLines = mutation({
         pax: 0,
         unitAmount: 0,
         costPence: item.costPence,
-        ratePence: rateFromCost(item.costPence, margins, quote.roundToPence),
+        ratePence: priced.ratePence,
+        rateOverridden: priced.fromClientCard ? true : undefined,
         sortOrder,
       });
     }
@@ -1401,6 +1433,7 @@ export const addCrewFromProject = mutation({
       .collect();
     let sortOrder = await nextSortOrder(ctx, args.quoteId);
     let added = 0;
+    const clientRates = await lookupForQuote(ctx, quote);
 
     for (const booking of bookings) {
       const person = booking.personId ? await ctx.db.get(booking.personId) : null;
@@ -1427,6 +1460,12 @@ export const addCrewFromProject = mutation({
         line.pax = line.pax > 0 ? line.pax + 1 : 1;
         line.unitAmount = unitAmount;
       } else {
+        const priced = resolveRate(
+          { section: match?.section ?? "PRODUCTION CREW", name, costPence },
+          clientRates,
+          marginsOf(quote),
+          quote.roundToPence
+        );
         await ctx.db.insert("quoteLines", {
           orgId: org._id,
           quoteId: args.quoteId,
@@ -1438,7 +1477,8 @@ export const addCrewFromProject = mutation({
           pax: 1,
           unitAmount,
           costPence,
-          ratePence: rateFromCost(costPence, marginsOf(quote), quote.roundToPence),
+          ratePence: priced.ratePence,
+          rateOverridden: priced.fromClientCard ? true : undefined,
           sortOrder: sortOrder++,
         });
       }
@@ -1476,6 +1516,7 @@ export const addKitFromProject = mutation({
       .collect();
     let sortOrder = await nextSortOrder(ctx, args.quoteId);
     let added = 0;
+    const clientRates = await lookupForQuote(ctx, quote);
 
     for (const row of kit) {
       const match = card.find(
@@ -1491,6 +1532,12 @@ export const addKitFromProject = mutation({
         line.pax = pax;
         line.unitAmount = unitAmount;
       } else {
+        const priced = resolveRate(
+          { section: match?.section ?? "EQUIPMENT", name: row.item, costPence },
+          clientRates,
+          marginsOf(quote),
+          quote.roundToPence
+        );
         await ctx.db.insert("quoteLines", {
           orgId: org._id,
           quoteId: args.quoteId,
@@ -1502,7 +1549,8 @@ export const addKitFromProject = mutation({
           pax,
           unitAmount,
           costPence,
-          ratePence: rateFromCost(costPence, marginsOf(quote), quote.roundToPence),
+          ratePence: priced.ratePence,
+          rateOverridden: priced.fromClientCard ? true : undefined,
           sortOrder: sortOrder++,
         });
       }
