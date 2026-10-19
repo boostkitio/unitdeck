@@ -658,6 +658,31 @@ export function ComposerForm({
         ))}
       </section>
 
+      {/* Parking: printed under its own heading once anything is filled in. */}
+      <section className="space-y-3">
+        <h3 className="text-sm font-semibold">Parking</h3>
+        {(
+          [
+            ["where", "Where to park", "e.g. NCP on Great Eastern Street, level 2", 2],
+            ["address", "Address for the sat nav", "", 2],
+            ["notes", "Notes", "Cost, permits, loading, gate codes", 3],
+          ] as const
+        ).map(([field, label, placeholder, rows]) => (
+          <div key={field} className="space-y-2">
+            <Label htmlFor={`cs-parking-${field}`}>{label}</Label>
+            <Textarea
+              id={`cs-parking-${field}`}
+              rows={rows}
+              placeholder={placeholder}
+              value={data.parking?.[field] ?? ""}
+              onChange={(e) =>
+                set({ parking: { ...data.parking, [field]: e.target.value || undefined } })
+              }
+            />
+          </div>
+        ))}
+      </section>
+
       {/* Accommodation */}
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">

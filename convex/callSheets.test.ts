@@ -399,6 +399,35 @@ test("a generated call sheet carries the whole production", async () => {
   expect(data.equipment?.[1].supplier).toBe("Hired in");
 });
 
+test("the production's parking goes onto a generated sheet, and only when it has some", async () => {
+  const { ids, asA, asB } = await setup();
+  const empty = await asA.mutation(api.callSheets.generateFromProject, { shootDayId: ids.dayA });
+  expect(empty).toBeDefined();
+  const bare = await asA.query(api.callSheets.getCurrent, { shootDayId: ids.dayA });
+  expect(bare!.data.parking).toBeUndefined();
+
+  // Blank fields are dropped, and another account cannot set it.
+  await expect(
+    asB.mutation(api.projects.setParking, { id: ids.projectA, parking: { where: "Anywhere" } }),
+  ).rejects.toThrow();
+  await asA.mutation(api.projects.setParking, {
+    id: ids.projectA,
+    parking: { where: "  NCP on Great Eastern Street  ", address: "", notes: "£25 a day, no vans" },
+  });
+  await asA.mutation(api.callSheets.generateFromProject, { shootDayId: ids.dayA });
+  const sheet = await asA.query(api.callSheets.getCurrent, { shootDayId: ids.dayA });
+  expect(sheet!.data.parking).toEqual({
+    where: "NCP on Great Eastern Street",
+    notes: "£25 a day, no vans",
+  });
+
+  // Saving nothing clears it.
+  await asA.mutation(api.projects.setParking, { id: ids.projectA, parking: { where: " " } });
+  await asA.mutation(api.callSheets.generateFromProject, { shootDayId: ids.dayA });
+  const cleared = await asA.query(api.callSheets.getCurrent, { shootDayId: ids.dayA });
+  expect(cleared!.data.parking).toBeUndefined();
+});
+
 test("hired-in kit goes at the bottom of a generated sheet, whenever it was added", async () => {
   const { t, ids, asA } = await setup();
   await t.run(async (ctx) => {

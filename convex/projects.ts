@@ -17,6 +17,7 @@ import { formatInZone, sunTimes } from "./lib/sun";
 import { geocodePlace } from "./lib/geocode";
 import { contactsOf } from "./clients";
 import { clearForProject } from "./projectClients";
+import { cleanParking, parkingValidator } from "./lib/callSheetData";
 
 // Only current statuses are settable; legacy values remain readable but can
 // no longer be written.
@@ -929,5 +930,21 @@ export const archiveFinished = internalMutation({
       archived++;
     }
     return { archived };
+  },
+});
+
+/**
+ * Where the unit parks, for the whole production. It goes onto call sheets
+ * generated afterwards, under its own heading. Blank fields are dropped, and
+ * saving nothing at all clears it.
+ */
+export const setParking = mutation({
+  args: { id: v.id("projects"), parking: parkingValidator },
+  handler: async (ctx, args) => {
+    const { org } = await requireOrg(ctx);
+    const project = await ctx.db.get(args.id);
+    if (!project || project.orgId !== org._id) throw new Error("Project not found");
+    await ctx.db.patch(args.id, { parking: cleanParking(args.parking) });
+    return null;
   },
 });

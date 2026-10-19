@@ -48,6 +48,30 @@ export const locationEntryValidator = v.object({
   notes: v.optional(v.string()),
 });
 
+/**
+ * Where the unit parks, for the production as a whole. Free text throughout:
+ * `where` is the short answer ("the NCP on Great Eastern Street, level 2"),
+ * `address` is for a sat nav, and `notes` carries what does not fit either —
+ * cost, permits, loading, the gate code. Each is optional; a sheet prints
+ * only the ones that are filled in.
+ */
+export const parkingValidator = v.object({
+  where: v.optional(v.string()),
+  address: v.optional(v.string()),
+  notes: v.optional(v.string()),
+});
+
+export type Parking = Infer<typeof parkingValidator>;
+
+/** The parking with blanks removed, or undefined when nothing is left to say. */
+export function cleanParking(parking: Parking | null | undefined): Parking | undefined {
+  if (!parking) return undefined;
+  const where = parking.where?.trim() || undefined;
+  const address = parking.address?.trim() || undefined;
+  const notes = parking.notes?.trim() || undefined;
+  return where || address || notes ? { where, address, notes } : undefined;
+}
+
 export const accommodationValidator = v.object({
   name: v.string(),
   address: v.optional(v.string()),
@@ -147,6 +171,8 @@ export const callSheetDataValidator = v.object({
   clientName: v.optional(v.string()),
   locations: v.array(locationEntryValidator),
   schedule: v.array(scheduleBlockValidator),
+  // Production-wide parking, printed once under its own heading.
+  parking: v.optional(parkingValidator),
   crew: v.array(crewRowValidator),
   contacts: v.array(contactRowValidator),
   notes: v.optional(v.string()),
