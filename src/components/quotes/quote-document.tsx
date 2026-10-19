@@ -4,6 +4,7 @@ import { Fragment } from "react";
 import { api } from "../../../convex/_generated/api";
 import { formatPence, bpInput } from "@/lib/money";
 import { unitLabel } from "@/lib/quote-labels";
+import { ESTIMATES_STATEMENT, listedCaveats } from "@/lib/quote-caveats";
 
 type QuoteData = NonNullable<typeof api.quotes.get._returnType>;
 
@@ -62,6 +63,7 @@ export function QuoteDocument({
     year: "numeric",
   });
   const filled = data.byCategory.filter((c) => c.totals.total !== 0);
+  const caveats = listedCaveats(quote.caveats ?? []);
 
   return (
     <article
@@ -179,17 +181,35 @@ export function QuoteDocument({
         </table>
       </section>
 
-      {/* Assumptions */}
-      {(quote.caveats ?? []).length > 0 && (
-        <section className="mt-6 break-inside-avoid">
-          <h2 className="text-[9pt] font-bold uppercase tracking-widest text-neutral-700">
-            Assumptions and caveats
-          </h2>
+      {/* Assumptions. The estimates statement is on every quote, so this
+          section always prints. */}
+      <section className="mt-6 break-inside-avoid">
+        <h2 className="text-[9pt] font-bold uppercase tracking-widest text-neutral-700">
+          Assumptions and caveats
+        </h2>
+        <p className="mt-2 text-[9.5pt] font-bold uppercase">{ESTIMATES_STATEMENT}</p>
+        {caveats.length > 0 && (
           <ul className="mt-2 space-y-0.5 text-[9.5pt]">
-            {(quote.caveats ?? []).map((caveat, i) => (
-              <li key={i}>{caveat}</li>
+            {caveats.map((caveat, i) => (
+              // The dash is drawn here, not typed in the text, so a long
+              // caveat wraps under its own first word.
+              <li key={i} className="flex gap-2">
+                <span aria-hidden className="shrink-0">
+                  -
+                </span>
+                <span className="min-w-0">{caveat}</span>
+              </li>
             ))}
           </ul>
+        )}
+      </section>
+
+      {quote.clientNotes && (
+        <section className="mt-6 break-inside-avoid">
+          <h2 className="text-[9pt] font-bold uppercase tracking-widest text-neutral-700">
+            Notes
+          </h2>
+          <p className="mt-2 whitespace-pre-wrap text-[9.5pt]">{quote.clientNotes}</p>
         </section>
       )}
 
@@ -287,6 +307,14 @@ export function QuoteDocument({
           return it to your point of contact. In doing so you agree to our terms, the
           assumptions above, and the price quoted.
         </p>
+        {company.termsUrl && (
+          <p className="mt-2 text-neutral-700">
+            Terms and conditions:{" "}
+            <a href={company.termsUrl} className="break-all underline">
+              {company.termsUrl}
+            </a>
+          </p>
+        )}
         <div className="mt-8 grid grid-cols-3 gap-8">
           {["Print name", "Signature", "Date"].map((label) => (
             <div key={label}>

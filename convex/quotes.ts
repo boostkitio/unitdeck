@@ -56,7 +56,6 @@ export const CATEGORY_LABELS: Record<QuoteCategory, string> = {
  * text, so a job with different terms says so.
  */
 export const DEFAULT_CAVEATS = [
-  "ALL ESTIMATES ARE SUBJECT TO CHANGE",
   "- This quote is valid for 30 days.",
   "- 50% of quoted amount to be paid upfront before work commences, the remaining 50% to be paid on delivery of project.",
   "- Once this quote is accepted any amendment to the scope of work will be subject to additional fees.",
@@ -290,6 +289,7 @@ async function readQuote(ctx: QueryCtx, id: Id<"quotes">) {
     company: {
       name: company?.name ?? "",
       invoicing: company?.settings?.invoicing ?? null,
+      termsUrl: company?.settings?.termsUrl ?? null,
       logoUrl: company?.settings?.logoStorageId
         ? ((await ctx.storage.getUrl(company.settings.logoStorageId)) ?? null)
         : null,
@@ -588,6 +588,8 @@ export const update = mutation({
     producerPhone: v.optional(v.union(v.string(), v.null())),
     deliverables: v.optional(v.union(v.string(), v.null())),
     caveats: v.optional(v.array(v.string())),
+    clientNotes: v.optional(v.union(v.string(), v.null())),
+    internalNotes: v.optional(v.union(v.string(), v.null())),
     contingencyBp: v.optional(v.number()),
     profitBp: v.optional(v.number()),
     insuranceBp: v.optional(v.number()),
@@ -635,6 +637,10 @@ export const update = mutation({
       patch.producerEmail = undefined;
     }
     if (args.caveats !== undefined) patch.caveats = args.caveats;
+    for (const key of ["clientNotes", "internalNotes"] as const) {
+      const value = args[key];
+      if (value !== undefined) patch[key] = value?.trim() || undefined;
+    }
     for (const key of ["contingencyBp", "profitBp", "insuranceBp", "vatBp", "roundToPence", "discountPence"] as const) {
       const value = args[key];
       if (value === undefined) continue;
@@ -1008,6 +1014,8 @@ async function copyQuote(
     producerPhone: quote.producerPhone,
     deliverables: quote.deliverables,
     caveats: quote.caveats,
+    clientNotes: quote.clientNotes,
+    internalNotes: quote.internalNotes,
     contingencyBp: quote.contingencyBp,
     profitBp: quote.profitBp,
     insuranceBp: quote.insuranceBp,
@@ -1228,7 +1236,10 @@ export const getByRenderToken = query({
       .withIndex("by_token", (q) => q.eq("token", args.token))
       .unique();
     if (!row || row.expiresAt < Date.now() || !row.quoteId) return null;
-    return await readQuote(ctx, row.quoteId);
+    const view = await readQuote(ctx, row.quoteId);
+    // The page that is printed carries the quote in its own source, so what is
+    // for the team alone is taken out here rather than trusted to the layout.
+    return view ? { ...view, quote: { ...view.quote, internalNotes: undefined } } : null;
   },
 });
 

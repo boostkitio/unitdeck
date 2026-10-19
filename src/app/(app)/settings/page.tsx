@@ -19,6 +19,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import { YourName } from "@/components/settings/your-name";
 import { CalendarSync } from "@/components/settings/calendar-sync";
+import { QuoteTerms } from "@/components/settings/quote-terms";
 
 type Invoicing = Infer<typeof invoicingValidator>;
 type SettingsView = {
@@ -301,6 +302,8 @@ function SettingsForm({ settings }: { settings: SettingsView }) {
           {saving ? "Saving…" : "Save settings"}
         </Button>
       </div>
+
+      <QuoteTerms />
 
       <CalendarSync />
     </div>

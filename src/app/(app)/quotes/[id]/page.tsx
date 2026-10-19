@@ -112,14 +112,14 @@ function QuoteEditor({ quoteId, data }: { quoteId: Id<"quotes">; data: QuoteData
     <div>
       {quote.archived && (
         <div className="mb-4 rounded-lg border border-amber-400/40 bg-amber-50 px-4 py-2 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/40 dark:text-amber-200">
-          Archived quote — kept for reference. Restore it from the button above, or delete it for good from the Quotes tab.
+          This quote is archived and kept for reference. Restore it with the button above, or delete it from the Quotes tab.
         </div>
       )}
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            {/* The name is the title field, edited where it is read — the same
+            {/* The name is the title field, edited where it is read, the same
                 as a production's. */}
             <label htmlFor="quote-name" className="sr-only">
               Quote name
@@ -201,21 +201,21 @@ function QuoteEditor({ quoteId, data }: { quoteId: Id<"quotes">; data: QuoteData
             variant="ghost"
             size="sm"
             disabled={busy}
-            title="Puts this quote's lines back to the rate card. Anything priced is kept exactly as it is."
+            title="Adds any rate card lines this quote is missing. Removes unpriced lines that are no longer on the rate card. Anything priced is kept."
             onClick={() =>
               void run(
                 rebuildLines({ id: quoteId }).then((r) =>
                   toast.success(
                     r.added === 0 && r.removed === 0
-                      ? "Already matches the rate card."
-                      : `${r.removed} old line${r.removed === 1 ? "" : "s"} removed, ${r.added} added.`
+                      ? "This quote already matches the rate card."
+                      : `${r.removed} old line${r.removed === 1 ? "" : "s"} removed and ${r.added} added.`
                   )
                 ),
-                "Could not rebuild the lines."
+                "Could not match the rate card."
               )
             }
           >
-            Rebuild lines
+            Match the rate card
           </Button>
           <Button variant="secondary" size="sm" render={<Link href={quoteViewHref(quote)} />}>
             Client copy
@@ -238,12 +238,12 @@ function QuoteEditor({ quoteId, data }: { quoteId: Id<"quotes">; data: QuoteData
             variant="secondary"
             size="sm"
             disabled={busy}
-            title="Starts a new quote from this one — same lines, figures and terms, with a reference of its own and not on any production."
+            title="Starts a new quote from this one. It has the same lines, figures and terms, its own reference, and is not on any production."
             onClick={() =>
               void run(
                 duplicate({ id: quoteId }).then((id) => router.push(quoteHref(id))),
                 "Could not duplicate it.",
-                "Duplicated — this is the copy."
+                "Duplicated. This is the copy."
               )
             }
           >
@@ -260,7 +260,7 @@ function QuoteEditor({ quoteId, data }: { quoteId: Id<"quotes">; data: QuoteData
               void run(
                 setArchived({ id: quoteId, archived: !quote.archived }),
                 "Could not archive it.",
-                quote.archived ? "Back among your quotes." : "Archived — still on the Quotes tab under View archived."
+                quote.archived ? "Back among your quotes." : "Archived. Find it on the Quotes tab under View archived."
               )
             }
           >
@@ -282,7 +282,7 @@ function QuoteEditor({ quoteId, data }: { quoteId: Id<"quotes">; data: QuoteData
               title={
                 data.project
                   ? undefined
-                  : "Put this quote on a production first, from the production's Quotes section."
+                  : "Add this quote to a project first. Do it from the project's Quotes tab."
               }
               onClick={() =>
                 void run(
@@ -306,7 +306,7 @@ function QuoteEditor({ quoteId, data }: { quoteId: Id<"quotes">; data: QuoteData
               title={
                 data.project
                   ? undefined
-                  : "Put this quote on a production first, from the production's Quotes section."
+                  : "Add this quote to a project first. Do it from the project's Quotes tab."
               }
               onClick={() =>
                 void run(
@@ -324,8 +324,8 @@ function QuoteEditor({ quoteId, data }: { quoteId: Id<"quotes">; data: QuoteData
             {!data.project && (
               <p className="text-xs text-muted-foreground">
                 {quote.archived
-                  ? "Restore this quote to make a production from it."
-                  : "Create the production above to pull its crew and kit in. You can also file this quote against a production that already exists, from that production's Quotes section."}
+                  ? "Restore this quote to make a project from it."
+                  : "To pull in crew and kit, create a project with the button at the top. Or add this quote to a project that already exists, from that project's Quotes tab."}
               </p>
             )}
           </div>
@@ -376,7 +376,10 @@ function QuoteEditor({ quoteId, data }: { quoteId: Id<"quotes">; data: QuoteData
               <div className="mt-3 space-y-1.5 border-t border-border pt-3">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-muted-foreground">Discount</span>
-                  <span className="w-24">
+                  <span className="flex w-24 items-center">
+                    <span aria-hidden className="text-muted-foreground">
+                      £
+                    </span>
                     <CellInput
                       align="right"
                       inputMode="decimal"
@@ -479,7 +482,7 @@ function QuoteEditor({ quoteId, data }: { quoteId: Id<"quotes">; data: QuoteData
                 Re-price the quote
               </Button>
               <p className="text-xs text-muted-foreground">
-                Every line moves, including any rate you set by hand.
+                This also replaces any rate you typed in yourself.
               </p>
             </CardContent>
           </Card>
@@ -567,7 +570,7 @@ function CategoryCard({
             <span className="text-xs font-normal text-muted-foreground">
               {priced.length > 0
                 ? `${priced.length} priced · ${formatPence(subtotal)}`
-                : `${lines.length} lines`}
+                : null}
             </span>
           </button>
         </CardTitle>
@@ -615,9 +618,7 @@ function CategoryCard({
                             {showDryHire ? "▾" : "▸"} DRY HIRE EQUIPMENT
                           </span>
                           <span className="text-xs text-muted-foreground">
-                            {row.subtotal > 0
-                              ? formatPence(row.subtotal)
-                              : `${row.count} lines — cameras, lenses, grip, lighting and the rest`}
+                            {row.subtotal > 0 ? formatPence(row.subtotal) : "Cameras, lenses, grip and lighting"}
                           </span>
                         </button>
                       </td>
@@ -828,7 +829,10 @@ function CategoryCard({
           <span className="text-muted-foreground">
             {overrideTotal === null ? "Subtotal" : "Set by hand"}
           </span>
-          <span className="w-28">
+          <span className="flex w-28 items-center">
+            <span aria-hidden className="text-muted-foreground">
+              £
+            </span>
             <CellInput
               align="right"
               inputMode="decimal"
@@ -907,6 +911,18 @@ function QuoteDetails({ quoteId, data }: { quoteId: Id<"quotes">; data: QuoteDat
   const saveDeliverables = useCallback(
     async (value: string) => {
       await update({ id: quoteId, deliverables: value });
+    },
+    [update, quoteId]
+  );
+  const saveClientNotes = useCallback(
+    async (value: string) => {
+      await update({ id: quoteId, clientNotes: value });
+    },
+    [update, quoteId]
+  );
+  const saveInternalNotes = useCallback(
+    async (value: string) => {
+      await update({ id: quoteId, internalNotes: value });
     },
     [update, quoteId]
   );
@@ -1004,7 +1020,7 @@ function QuoteDetails({ quoteId, data }: { quoteId: Id<"quotes">; data: QuoteDat
                 <SelectItem value={NOBODY}>Nobody named</SelectItem>
                 {contacts.map((contact, i) => (
                   <SelectItem key={i} value={contact.name}>
-                    {contact.role ? `${contact.name} — ${contact.role}` : contact.name}
+                    {contact.role ? `${contact.name}, ${contact.role}` : contact.name}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -1076,6 +1092,36 @@ function QuoteDetails({ quoteId, data }: { quoteId: Id<"quotes">; data: QuoteDat
           </p>
         </div>
         <div className="space-y-1.5">
+          <Label htmlFor="quote-client-notes" className="text-xs text-muted-foreground">
+            Notes for the client
+          </Label>
+          <SyncedTextarea
+            id="quote-client-notes"
+            rows={3}
+            value={quote.clientNotes ?? ""}
+            onSave={saveClientNotes}
+            failure="Could not save the notes."
+            placeholder="Anything the client should read, such as how a price was worked out."
+          />
+          <p className="text-xs text-muted-foreground">Printed on the client&apos;s copy.</p>
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="quote-internal-notes" className="text-xs text-muted-foreground">
+            Internal notes
+          </Label>
+          <SyncedTextarea
+            id="quote-internal-notes"
+            rows={3}
+            value={quote.internalNotes ?? ""}
+            onSave={saveInternalNotes}
+            failure="Could not save the notes."
+            placeholder="Things to remember or track. The client never sees these."
+          />
+          <p className="text-xs text-muted-foreground">
+            For the team only. Not on the client&apos;s copy or the PDF.
+          </p>
+        </div>
+        <div className="space-y-1.5">
           <Label htmlFor="quote-caveats" className="text-xs text-muted-foreground">
             Assumptions and caveats
           </Label>
@@ -1091,7 +1137,10 @@ function QuoteDetails({ quoteId, data }: { quoteId: Id<"quotes">; data: QuoteDat
             canSave={(v) => !v.endsWith("\n")}
             placeholder={"- This quote is valid for 30 days.\n- Three edit amends are included per deliverable."}
           />
-          <p className="text-xs text-muted-foreground">One per line, in the order they print.</p>
+          <p className="text-xs text-muted-foreground">
+            One per line, in the order they print. &quot;All estimates are subject to change&quot;
+            is added in bold on every quote, so you do not need to type it.
+          </p>
         </div>
       </CardContent>
     </Card>

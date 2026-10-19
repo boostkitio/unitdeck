@@ -63,7 +63,9 @@ export default function QuoteViewPage({ params }: { params: Promise<{ id: string
   // The owner's own details. The name is resolved on the backend from what
   // they set in UnitDeck; the address comes off their login, which only the
   // browser can see.
-  const owner = members.find((m) => m.publicUserData?.userId === quote.ownerId)?.publicUserData;
+  const owner = members.find(
+    (m) => m.publicUserData?.userId === (quote.ownerId ?? quote.createdBy)
+  )?.publicUserData;
   const ownerName =
     quote.producerName ??
     ([owner?.firstName, owner?.lastName].filter(Boolean).join(" ").trim() || null);
