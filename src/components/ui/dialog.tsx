@@ -59,6 +59,10 @@ function DialogContent({
           // whole dialog and its contents spill past the edges; truncate on
           // anything nested inside has no effect, because the overflow starts
           // here.
+          // max-h + overflow-y-auto — a dialog taller than the screen (a long
+          // pasted email, a phone held sideways) scrolls inside itself, and
+          // the footer below sticks to the bottom edge so its buttons are
+          // always reachable without zooming out.
           // The width cap is one unprefixed utility rather than
           // max-w-[calc(100%-2rem)] + sm:max-w-sm. It resolves to the same
           // size at every width — min() picks the margin-clamped value on a
@@ -67,7 +71,7 @@ function DialogContent({
           // tailwind-merge kept both classes and sm:max-w-sm won on any
           // screen over 640px, so every dialog that asked to be wider was
           // silently clamped to 24rem.
-          "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[min(calc(100%-2rem),24rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-x-hidden rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none [&>*]:min-w-0 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[min(calc(100%-2rem),24rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-x-hidden overflow-y-auto overscroll-contain max-h-[calc(100dvh-2rem)] rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none [&>*]:min-w-0 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
           className
         )}
         {...props}
@@ -116,7 +120,7 @@ function DialogFooter({
     <div
       data-slot="dialog-footer"
       className={cn(
-        "-mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-xl border-t bg-muted/50 p-4 sm:flex-row sm:justify-end",
+        "sticky bottom-0 z-10 -mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-xl border-t bg-popover bg-[image:linear-gradient(color-mix(in_oklab,var(--muted)_50%,transparent),color-mix(in_oklab,var(--muted)_50%,transparent))] p-4 sm:flex-row sm:justify-end",
         className
       )}
       {...props}
