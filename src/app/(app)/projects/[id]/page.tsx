@@ -50,6 +50,7 @@ import { ProjectClientSection } from "@/components/projects/client-section";
 import { ScheduleSection } from "@/components/projects/schedule-section";
 import { EquipmentSection } from "@/components/projects/equipment-section";
 import { DocumentsSection } from "@/components/documents/documents-section";
+import { ProjectTodos } from "@/components/todos/project-todos";
 import { CallSheetSection } from "@/components/projects/call-sheet-section";
 
 // Inferred from the query so the normalised status and resolved archived flag
@@ -302,6 +303,7 @@ function ProjectEditor({
       <EquipmentSection projectId={project._id} kitListHref={kitListHref(project)} />
       <QuotesSection projectId={project._id} />
       <DocumentsSection projectId={project._id} />
+      <ProjectTodos projectId={project._id} />
       <CallSheetSection
         projectId={project._id}
         projectRef={projectRef(project)}

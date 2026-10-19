@@ -14,6 +14,7 @@ import { useOrganization } from "@clerk/nextjs";
 import { statusBadgeClass, statusLabel } from "@/lib/project-status";
 import { ShootCalendar } from "@/components/dashboard/shoot-calendar";
 import { NewQuoteDialog } from "@/components/quotes/new-quote-dialog";
+import { TodoList } from "@/components/todos/todo-list";
 import { cn } from "@/lib/utils";
 import { projectHref } from "@/lib/routes";
 
@@ -264,6 +265,16 @@ export default function DashboardPage() {
 
         <ShootCalendar />
       </div>
+
+      {/* Shared to-do list */}
+      <Card>
+        <CardHeader>
+          <CardTitle>To do</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <TodoList />
+        </CardContent>
+      </Card>
 
       {/* Active productions */}
       <Card>

@@ -809,6 +809,25 @@ export default defineSchema({
     .index("by_org", ["orgId"])
     .index("by_person", ["personId"]),
 
+  /**
+   * Shared to-do list: small jobs for the team, optionally given to somebody
+   * and optionally tied to a production. Org-scoped like everything else.
+   */
+  todos: defineTable({
+    orgId: v.id("organisations"),
+    title: v.string(),
+    /** Clerk user id (identity.subject) of who it is for; absent when it is for anyone. */
+    assigneeId: v.optional(v.string()),
+    projectId: v.optional(v.id("projects")),
+    /** YYYY-MM-DD. */
+    dueDate: v.optional(v.string()),
+    done: v.boolean(),
+    doneAt: v.optional(v.number()),
+    createdBy: v.string(),
+  })
+    .index("by_org", ["orgId"])
+    .index("by_org_project", ["orgId", "projectId"]),
+
   waitlist: defineTable({
     email: v.string(),
     source: v.string(), // which page captured it
