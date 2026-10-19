@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useAction, useMutation, useQuery } from "convex/react";
 import { toast } from "sonner";
@@ -26,6 +26,21 @@ export type SheetTarget =
 
 type SaveState = "saved" | "saving" | "error";
 
+/** md in Tailwind: where the editor and the sheet sit side by side. */
+const SIDE_BY_SIDE = "(min-width: 768px)";
+
+function useSideBySide(): boolean {
+  return useSyncExternalStore(
+    (notify) => {
+      const query = window.matchMedia(SIDE_BY_SIDE);
+      query.addEventListener("change", notify);
+      return () => query.removeEventListener("change", notify);
+    },
+    () => window.matchMedia(SIDE_BY_SIDE).matches,
+    () => true,
+  );
+}
+
 export function CallSheetComposer({
   draft,
   target,
@@ -48,6 +63,12 @@ export function CallSheetComposer({
   const [sendOpen, setSendOpen] = useState(false);
   const [checkOpen, setCheckOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
+  // On a phone the editor and the sheet cannot share the screen, so one at a
+  // time. The sheet is only laid out when it is on show: paginating it into a
+  // hidden pane costs a phone a lot and measures nothing.
+  const sideBySide = useSideBySide();
+  const [phoneView, setPhoneView] = useState<"edit" | "sheet">("edit");
+  const showSheet = sideBySide || phoneView === "sheet";
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const extraDates = data.extraDays?.length ?? 0;
 
@@ -244,20 +265,46 @@ export function CallSheetComposer({
       </div>
       <RecipientStrip target={target} />
 
+      {/* Phones only: switch between the settings and the sheet. */}
+      <div className="flex gap-2 border-b border-border bg-card px-4 py-2 md:hidden">
+        {(["edit", "sheet"] as const).map((view) => (
+          <Button
+            key={view}
+            size="sm"
+            variant={phoneView === view ? "secondary" : "ghost"}
+            aria-pressed={phoneView === view}
+            className="flex-1"
+            onClick={() => setPhoneView(view)}
+          >
+            {view === "edit" ? "Edit" : "View sheet"}
+          </Button>
+        ))}
+      </div>
+
       {/* Editor + live preview */}
       <div className="flex min-h-0 flex-1">
         {/* The settings are what you are actually working in, so they get the
             room; the sheet is a check that it reads right, so it sits tighter. */}
-        <div className="w-full shrink-0 border-r border-border bg-card p-4 md:w-[480px] md:overflow-y-auto md:p-6 lg:w-[560px]">
+        <div
+          className={`w-full min-w-0 shrink-0 border-r border-border bg-card p-4 md:w-[480px] md:overflow-y-auto md:p-6 lg:w-[560px] ${
+            phoneView === "sheet" ? "max-md:hidden" : ""
+          }`}
+        >
           <ComposerForm data={data} onChange={onChange} projectId={draft.projectId} />
         </div>
-        <div className="hidden min-w-0 flex-1 overflow-y-auto bg-muted p-6 md:block">
-          <FitToWidth>
-            <PagedPreview>
-              <CallSheetDocument data={data} versionLabel={`v${draft.version} draft`} />
-            </PagedPreview>
-          </FitToWidth>
-        </div>
+        {showSheet && (
+          <div
+            className={`min-w-0 flex-1 overflow-y-auto bg-muted p-2 md:block md:p-6 ${
+              phoneView === "sheet" ? "" : "max-md:hidden"
+            }`}
+          >
+            <FitToWidth>
+              <PagedPreview>
+                <CallSheetDocument data={data} versionLabel={`v${draft.version} draft`} />
+              </PagedPreview>
+            </FitToWidth>
+          </div>
+        )}
       </div>
 
       {historyOpen && <HistoryDialog target={target} onClose={() => setHistoryOpen(false)} />}
