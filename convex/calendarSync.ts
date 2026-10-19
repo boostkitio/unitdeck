@@ -10,7 +10,7 @@ import {
 } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { Doc, Id } from "./_generated/dataModel";
-import { requireOrg } from "./lib/auth";
+import { requireOrg, requireOrgAdmin } from "./lib/auth";
 import {
   cleanEmail,
   domainOf,
@@ -347,7 +347,7 @@ export const configure = mutation({
     domain: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const { org } = await requireOrg(ctx);
+    const { org } = await requireOrgAdmin(ctx);
     const settings = { ...org.settings };
     if (args.enabled !== undefined) settings.calendarSync = args.enabled;
     if (args.domain !== undefined) {

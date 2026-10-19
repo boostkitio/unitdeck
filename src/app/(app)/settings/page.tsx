@@ -22,6 +22,7 @@ import { CalendarSync } from "@/components/settings/calendar-sync";
 
 type Invoicing = Infer<typeof invoicingValidator>;
 type SettingsView = {
+  canEdit: boolean;
   name: string;
   brandColor?: string;
   invoicing?: Invoicing;
@@ -38,7 +39,7 @@ export default function SettingsPage() {
     <div>
       <h1 className="font-heading text-2xl font-semibold tracking-tight">Settings</h1>
       <p className="mt-1 text-sm text-muted-foreground">
-        Branding, invoicing and release wording used on every new call sheet and
+        Your own name, then the company details used on every new call sheet and
         release.
       </p>
       <div className="mt-6 max-w-2xl">
@@ -139,6 +140,18 @@ function SettingsForm({ settings }: { settings: SettingsView }) {
         <YourName />
       </section>
 
+      {/* Everything below is company-wide. Only an organisation admin can change
+          it, and the server enforces that; a disabled fieldset just shows it. */}
+      <div>
+        <h2 className="text-lg font-semibold">Company settings</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {settings.canEdit
+            ? "These apply to everyone on the account. Only admins can change them."
+            : "These apply to everyone on the account. Only an admin can change them, so you can read them but not edit them. Ask an admin if something needs to change."}
+        </p>
+      </div>
+
+      <fieldset disabled={!settings.canEdit} className="m-0 min-w-0 space-y-8 border-0 p-0">
       {/* Branding */}
       <section className="space-y-4">
         <h2 className="text-lg font-semibold">Branding</h2>
@@ -296,13 +309,16 @@ function SettingsForm({ settings }: { settings: SettingsView }) {
         />
       </section>
 
-      <div className="flex justify-end">
-        <Button disabled={saving} onClick={save}>
-          {saving ? "Saving…" : "Save settings"}
-        </Button>
-      </div>
+      {settings.canEdit && (
+        <div className="flex justify-end">
+          <Button disabled={saving} onClick={save}>
+            {saving ? "Saving…" : "Save settings"}
+          </Button>
+        </div>
+      )}
 
       <CalendarSync />
+      </fieldset>
     </div>
   );
 }

@@ -46,6 +46,52 @@ test("updateSettings persists and settingsView reads it back", async () => {
   expect(view?.confidentialByDefault).toBe(true);
 });
 
+test("an org admin can change company settings (org_role claim)", async () => {
+  const { t } = await setup();
+  const admin = t.withIdentity({ subject: "user_x", org_id: "org_a", org_role: "org:admin" });
+  await admin.mutation(api.organisations.updateSettings, { brandColor: "#ff0000" });
+  const view = await admin.query(api.organisations.settingsView, {});
+  expect(view.brandColor).toBe("#ff0000");
+  expect(view.canEdit).toBe(true);
+});
+
+test("an org admin can change company settings (compressed o.rol claim)", async () => {
+  const { t } = await setup();
+  const admin = t.withIdentity({ subject: "user_x", o: { id: "org_a", rol: "admin" } });
+  await admin.mutation(api.organisations.updateSettings, { brandColor: "#00ff00" });
+  expect((await admin.query(api.organisations.settingsView, {})).brandColor).toBe("#00ff00");
+});
+
+test("a plain member cannot change company settings, and sees them read-only", async () => {
+  const { t, asA } = await setup();
+  await asA.mutation(api.organisations.updateSettings, { brandColor: "#123456" });
+  const member = t.withIdentity({ subject: "user_x", org_id: "org_a", org_role: "org:member" });
+  await expect(
+    member.mutation(api.organisations.updateSettings, { brandColor: "#000000" })
+  ).rejects.toThrow("Only an organisation admin");
+  await expect(member.mutation(api.organisations.generateLogoUploadUrl, {})).rejects.toThrow(
+    "Only an organisation admin"
+  );
+  const view = await member.query(api.organisations.settingsView, {});
+  expect(view.canEdit).toBe(false);
+  expect(view.brandColor).toBe("#123456");
+});
+
+test("a member cannot change the calendar sync setting", async () => {
+  const { t } = await setup();
+  const member = t.withIdentity({ subject: "user_x", o: { id: "org_a", rol: "member" } });
+  await expect(member.mutation(api.calendarSync.configure, { enabled: true })).rejects.toThrow(
+    "Only an organisation admin"
+  );
+});
+
+test("a member can still set their own name", async () => {
+  const { t } = await setup();
+  const member = t.withIdentity({ subject: "user_x", org_id: "org_a", org_role: "org:member" });
+  await member.mutation(api.memberProfiles.setName, { firstName: "Sam", lastName: "Lee" });
+  expect((await member.query(api.memberProfiles.mine, {}))?.firstName).toBe("Sam");
+});
+
 test("callSheetDefaults returns the mergeable defaults", async () => {
   const { asA } = await setup();
   await asA.mutation(api.organisations.updateSettings, {
