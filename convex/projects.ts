@@ -17,6 +17,7 @@ import { formatInZone, sunTimes } from "./lib/sun";
 import { geocodePlace } from "./lib/geocode";
 import { contactsOf } from "./clients";
 import { clearForProject } from "./projectClients";
+import { setQuoteProject } from "./quotes";
 
 // Only current statuses are settable; legacy values remain readable but can
 // no longer be written.
@@ -323,7 +324,7 @@ export const createFromQuote = mutation({
       status: "not_booked",
       briefSummary: brief || undefined,
     });
-    await ctx.db.patch(args.quoteId, { projectId });
+    await setQuoteProject(ctx, quote, projectId);
     return projectId;
   },
 });

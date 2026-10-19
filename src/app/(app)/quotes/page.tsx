@@ -154,6 +154,11 @@ export default function QuotesPage() {
                     >
                       <TableCell>
                         <span className="font-medium">{quote.number}</span>
+                        {quote.versionCount > 1 && (
+                          <span className="ml-2 text-xs text-muted-foreground">
+                            Version {quote.version} of {quote.versionCount}
+                          </span>
+                        )}
                         {quote.quoteType && (
                           <span className="ml-2 text-xs text-muted-foreground">
                             {quote.quoteType}

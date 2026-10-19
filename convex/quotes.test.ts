@@ -4,6 +4,7 @@ import { expect, test } from "vitest";
 import { api, internal } from "./_generated/api";
 import schema from "./schema";
 import { RATE_CARD_SEED } from "./lib/rateCardSeed";
+import type { Id } from "./_generated/dataModel";
 
 const modules = import.meta.glob("./**/*.ts");
 const p = (pounds: number) => Math.round(pounds * 100);
@@ -845,6 +846,146 @@ test("versions keep going up rather than colliding", async () => {
   );
   expect(numbers.map((n) => n.split("_")[2])).toEqual(["1", "2", "3"]);
   expect(new Set(numbers).size).toBe(3);
+});
+
+async function priced(asA: Awaited<ReturnType<typeof setup>>["asA"], quoteId: Id<"quotes">) {
+  await asA.mutation(api.quotes.addLine, {
+    quoteId,
+    category: "production",
+    name: "Camera Op",
+    unit: "day",
+    pax: 1,
+    unitAmount: 2,
+    costPence: p(400),
+  });
+}
+
+test("saving a new version links the family and numbers it", async () => {
+  const { ids, asA } = await setup();
+  const first = await asA.mutation(api.quotes.create, { projectId: ids.project });
+  const second = await asA.mutation(api.quotes.newVersion, { id: first });
+  const third = await asA.mutation(api.quotes.newVersion, { id: second });
+
+  const versions = await asA.query(api.quotes.versions, { id: first });
+  expect(versions.map((v) => v.version)).toEqual([1, 2, 3]);
+  expect(versions.map((v) => v.isLatest)).toEqual([false, false, true]);
+  // Any version lists the same family.
+  expect((await asA.query(api.quotes.versions, { id: third })).map((v) => v._id)).toEqual(
+    versions.map((v) => v._id)
+  );
+  expect((await asA.query(api.quotes.get, { id: third }))!.quote.version).toBe(3);
+});
+
+test("a quote that was never revised has no versions to list", async () => {
+  const { asA } = await setup();
+  const only = await asA.mutation(api.quotes.create, { title: "One go" });
+  expect(await asA.query(api.quotes.versions, { id: only })).toEqual([]);
+});
+
+test("an earlier version is read-only, but can still be copied or marked declined", async () => {
+  const { asA } = await setup();
+  const first = await asA.mutation(api.quotes.create, { title: "Docuseries" });
+  await priced(asA, first);
+  const line = (await asA.query(api.quotes.get, { id: first }))!.lines.find((l) => l.pax > 0)!;
+  await asA.mutation(api.quotes.newVersion, { id: first });
+
+  await expect(asA.mutation(api.quotes.update, { id: first, title: "Changed" })).rejects.toThrow(
+    /earlier version/
+  );
+  await expect(
+    asA.mutation(api.quotes.updateLine, { id: line._id, pax: 5 })
+  ).rejects.toThrow(/earlier version/);
+  await expect(asA.mutation(api.quotes.removeLine, { id: line._id })).rejects.toThrow(
+    /earlier version/
+  );
+  await expect(
+    asA.mutation(api.quotes.addLine, {
+      quoteId: first,
+      category: "post",
+      name: "Extra",
+      unit: "day",
+      costPence: p(100),
+    })
+  ).rejects.toThrow(/earlier version/);
+  await expect(asA.mutation(api.quotes.newVersion, { id: first })).rejects.toThrow(
+    /earlier version/
+  );
+
+  await asA.mutation(api.quotes.update, { id: first, status: "declined" });
+  expect((await asA.query(api.quotes.get, { id: first }))!.quote.status).toBe("declined");
+  const copy = await asA.mutation(api.quotes.duplicate, { id: first });
+  expect((await asA.query(api.quotes.get, { id: copy }))!.quote.supersededById).toBeUndefined();
+});
+
+test("only the latest version is listed, and a project's totals count it once", async () => {
+  const { ids, asA } = await setup();
+  const first = await asA.mutation(api.quotes.create, { projectId: ids.project });
+  await priced(asA, first);
+  const second = await asA.mutation(api.quotes.newVersion, { id: first });
+  await asA.mutation(api.quotes.updateLine, {
+    id: (await asA.query(api.quotes.get, { id: second }))!.lines.find((l) => l.pax > 0)!._id,
+    unitAmount: 4,
+  });
+  const other = await asA.mutation(api.quotes.create, { projectId: ids.project });
+
+  const onProject = await asA.query(api.quotes.listForProject, { projectId: ids.project });
+  expect(onProject.map((q) => q._id).sort()).toEqual([second, other].sort());
+  const everything = await asA.query(api.quotes.list, {});
+  expect(everything.map((q) => q._id).sort()).toEqual([second, other].sort());
+  const row = everything.find((q) => q._id === second)!;
+  expect(row.version).toBe(2);
+  expect(row.versionCount).toBe(2);
+
+  // The sum a production shows is the latest figure only, not v1 plus v2.
+  const sum = onProject.reduce((total, q) => total + q.totals.netTotal, 0);
+  const latest = (await asA.query(api.quotes.get, { id: second }))!.totals.netTotal;
+  expect(sum).toBe(latest);
+});
+
+test("an unattached quote is offered once, as its latest version", async () => {
+  const { asA } = await setup();
+  const first = await asA.mutation(api.quotes.create, { title: "Pitch" });
+  const second = await asA.mutation(api.quotes.newVersion, { id: first });
+  const loose = await asA.query(api.quotes.listUnattached, {});
+  expect(loose.map((q) => q._id)).toEqual([second]);
+});
+
+test("putting a revised quote on a production takes its earlier versions with it", async () => {
+  const { ids, t, asA } = await setup();
+  const first = await asA.mutation(api.quotes.create, { title: "Pitch" });
+  const second = await asA.mutation(api.quotes.newVersion, { id: first });
+  await asA.mutation(api.quotes.setProject, { id: second, projectId: ids.project });
+
+  const rows = await t.run(async (ctx) => [await ctx.db.get(first), await ctx.db.get(second)]);
+  expect(rows.map((r) => r!.projectId)).toEqual([ids.project, ids.project]);
+  expect(await asA.query(api.quotes.listUnattached, {})).toEqual([]);
+});
+
+test("archiving the latest version brings the one before it back into the list", async () => {
+  const { asA } = await setup();
+  const first = await asA.mutation(api.quotes.create, { title: "Pitch" });
+  const second = await asA.mutation(api.quotes.newVersion, { id: first });
+  await asA.mutation(api.quotes.setArchived, { id: second, archived: true });
+  expect((await asA.query(api.quotes.list, {})).map((q) => q._id)).toEqual([first]);
+});
+
+test("deleting the latest version makes the one before it editable again", async () => {
+  const { asA } = await setup();
+  const first = await asA.mutation(api.quotes.create, { title: "Pitch" });
+  const second = await asA.mutation(api.quotes.newVersion, { id: first });
+  await asA.mutation(api.quotes.setArchived, { id: second, archived: true });
+  await asA.mutation(api.quotes.remove, { id: second });
+
+  await asA.mutation(api.quotes.update, { id: first, title: "Pitch again" });
+  expect((await asA.query(api.quotes.get, { id: first }))!.quote.title).toBe("Pitch again");
+});
+
+test("another account sees no versions of your quote", async () => {
+  const { asA, asB } = await setup();
+  const first = await asA.mutation(api.quotes.create, { title: "Pitch" });
+  await asA.mutation(api.quotes.newVersion, { id: first });
+  expect(await asB.query(api.quotes.versions, { id: first })).toEqual([]);
+  await expect(asB.mutation(api.quotes.newVersion, { id: first })).rejects.toThrow(/not found/i);
 });
 
 // ---------------------------------------------------------------------------

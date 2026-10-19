@@ -85,6 +85,7 @@ export function QuotesSection({ projectId }: { projectId: Id<"projects"> }) {
                     {quote.number}
                   </Link>
                   <p className="text-xs text-muted-foreground">
+                    {quote.version > 1 ? `Version ${quote.version} · ` : ""}
                     {statusLabel(quote.status)}
                     {quote.quoteType ? ` · ${quote.quoteType}` : ""} · {quote.lineCount} line
                     {quote.lineCount === 1 ? "" : "s"}

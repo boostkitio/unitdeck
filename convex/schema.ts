@@ -169,10 +169,21 @@ export default defineSchema({
     issuedAt: v.optional(v.number()),
     acceptedAt: v.optional(v.number()),
     declinedAt: v.optional(v.number()),
+    /**
+     * Versions. A quote that has never been revised has none of these. Saving
+     * a new version marks every quote in the family with the first one's id,
+     * numbers them from 1, and points the older one at the version that
+     * replaced it, which is what makes it read-only and tucks it away from the
+     * lists.
+     */
+    rootQuoteId: v.optional(v.id("quotes")),
+    version: v.optional(v.number()),
+    supersededById: v.optional(v.id("quotes")),
   })
     .index("by_org", ["orgId"])
     .index("by_org_and_number", ["orgId", "number"])
-    .index("by_project", ["projectId"]),
+    .index("by_project", ["projectId"])
+    .index("by_rootQuoteId", ["rootQuoteId"]),
 
   /**
    * A line on a quote.
