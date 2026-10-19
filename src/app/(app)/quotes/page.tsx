@@ -64,7 +64,7 @@ export default function QuotesPage() {
     setDuplicating(id);
     try {
       const copyId = await duplicate({ id });
-      toast.success("Duplicated — this is the copy.");
+      toast.success("Duplicated. This is the copy.");
       router.push(quoteHref(copyId));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not duplicate it.");
@@ -92,7 +92,7 @@ export default function QuotesPage() {
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {showArchived
-              ? "Kept for reference — every line and figure is still there."
+              ? "Kept for reference. Every line and figure is still there."
               : "What each job was priced at, and what it was priced on."}
           </p>
         </div>
@@ -112,7 +112,7 @@ export default function QuotesPage() {
         ) : quotes.length === 0 ? (
           <div className="rounded-lg border border-dashed border-border py-16 text-center">
             <p className="text-sm text-muted-foreground">
-              No quotes yet. Start one here — it does not need a production, so you can
+              No quotes yet. Start one here. It does not need a production, so you can
               price an enquiry before the job exists.
             </p>
             <Button size="sm" className="mt-4" onClick={() => setStarting(true)}>
