@@ -232,10 +232,51 @@ export default function ClientsPage() {
             No clients match “{search}”.
           </p>
         ) : (
+          <>
+          {/* Below md a six-column table can only be read by dragging it
+              sideways, so the phone gets one card per client: who, the first
+              contact, and tap-to-call and tap-to-email. */}
+          <ul className="flex flex-col gap-2 md:hidden">
+            {sortedClients.map((c) => {
+              const first = primaryContact(c);
+              return (
+                <li
+                  key={c._id}
+                  className="flex flex-col gap-1 rounded-lg border border-border bg-card px-4 py-3"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-medium">{c.name}</p>
+                      {c.contacts.length > 1 && (
+                        <p className="text-xs text-muted-foreground">
+                          {c.contacts.length} contacts
+                        </p>
+                      )}
+                    </div>
+                    <Button variant="ghost" size="sm" onClick={() => openEdit(c)}>
+                      Edit
+                    </Button>
+                  </div>
+                  {first && (
+                    <div className="space-y-0.5 text-sm text-muted-foreground">
+                      <p>{[first.name, first.role].filter(Boolean).join(", ")}</p>
+                      {first.phone && <PhoneLink phone={first.phone} />}
+                      {first.email && (
+                        <p className="truncate">
+                          <EmailLink email={first.email} />
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          <div className="hidden md:block">
           <Table>
             <TableHeader>
               <TableRow>
-                <SortableHead label="Company" sortKey="name" sort={sort} onSort={toggle} />
+                <SortableHead label="Company"sortKey="name" sort={sort} onSort={toggle} />
                 <SortableHead label="Name" sortKey="contactName" sort={sort} onSort={toggle} />
                 <SortableHead label="Role" sortKey="role" sort={sort} onSort={toggle} />
                 <SortableHead label="Number" sortKey="phone" sort={sort} onSort={toggle} />
@@ -329,6 +370,8 @@ export default function ClientsPage() {
               })}
             </TableBody>
           </Table>
+          </div>
+          </>
         )}
       </div>
 

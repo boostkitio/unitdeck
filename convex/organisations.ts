@@ -1,6 +1,12 @@
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
-import { clerkOrgIdFromIdentity, requireIdentity, requireOrg } from "./lib/auth";
+import {
+  canEditCompanySettings,
+  clerkOrgIdFromIdentity,
+  requireIdentity,
+  requireOrg,
+  requireOrgAdmin,
+} from "./lib/auth";
 import { invoicingValidator } from "./lib/callSheetData";
 import { releaseWordingValidator } from "./lib/documentData";
 
@@ -54,7 +60,8 @@ export const updateSettings = mutation({
     releaseWording: v.optional(releaseWordingValidator),
   },
   handler: async (ctx, args) => {
-    const { org } = await requireOrg(ctx);
+    // Company-wide: organisation admins only.
+    const { org } = await requireOrgAdmin(ctx);
     await ctx.db.patch(org._id, { settings: { ...org.settings, ...args } });
     return null;
   },
@@ -93,7 +100,7 @@ export function normaliseTermsUrl(raw: string): string | null | "invalid" {
 export const generateLogoUploadUrl = mutation({
   args: {},
   handler: async (ctx) => {
-    await requireOrg(ctx);
+    await requireOrgAdmin(ctx);
     return await ctx.storage.generateUploadUrl();
   },
 });
@@ -101,7 +108,7 @@ export const generateLogoUploadUrl = mutation({
 export const setLogo = mutation({
   args: { storageId: v.id("_storage") },
   handler: async (ctx, args) => {
-    const { org } = await requireOrg(ctx);
+    const { org } = await requireOrgAdmin(ctx);
     await ctx.db.patch(org._id, {
       settings: { ...org.settings, logoStorageId: args.storageId },
     });
@@ -112,11 +119,12 @@ export const setLogo = mutation({
 export const settingsView = query({
   args: {},
   handler: async (ctx) => {
-    const { org } = await requireOrg(ctx);
+    const { identity, org } = await requireOrg(ctx);
     const logoUrl = org.settings?.logoStorageId
       ? ((await ctx.storage.getUrl(org.settings.logoStorageId)) ?? undefined)
       : undefined;
     return {
+      canEdit: canEditCompanySettings(identity as unknown as Record<string, unknown>),
       name: org.name,
       brandColor: org.settings?.brandColor,
       invoicing: org.settings?.invoicing,

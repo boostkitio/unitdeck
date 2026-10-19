@@ -71,7 +71,7 @@ export function BriefDialog({ onClose }: { onClose: () => void }) {
               </p>
               <Textarea
                 rows={10}
-                placeholder="Hi Matt, we're after a 2-minute brand film…"
+                placeholder="Hi, we're after a 2-minute brand film…"
                 value={briefText}
                 onChange={(e) => setBriefText(e.target.value)}
               />

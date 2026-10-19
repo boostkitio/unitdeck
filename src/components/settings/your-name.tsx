@@ -15,7 +15,7 @@ import { Skeleton } from "@/components/ui/skeleton";
  * Your own name, as everyone else on the account sees it.
  *
  * Without one, a person is an email address wherever they are named — the
- * owner of a production reads as "matt@…" rather than as a person.
+ * owner of a production reads as an email address rather than as a person.
  *
  * This writes to UnitDeck's own database rather than to Clerk. Clerk holds a
  * first and last name, but it only accepts a write to them when Name is
@@ -77,7 +77,7 @@ export function YourName({ onSaved }: { onSaved?: () => void } = {}) {
             id="your-first-name"
             value={firstName}
             onChange={(e) => setFirst(e.target.value)}
-            placeholder="Matt"
+            placeholder="First name"
           />
         </div>
         <div className="space-y-2">

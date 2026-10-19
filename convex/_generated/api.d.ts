@@ -64,6 +64,7 @@ import type * as rateCard from "../rateCard.js";
 import type * as schedule from "../schedule.js";
 import type * as setMode from "../setMode.js";
 import type * as shootDays from "../shootDays.js";
+import type * as todos from "../todos.js";
 import type * as tools from "../tools.js";
 import type * as waitlist from "../waitlist.js";
 import type * as wrap from "../wrap.js";
@@ -131,6 +132,7 @@ declare const fullApi: ApiFromModules<{
   schedule: typeof schedule;
   setMode: typeof setMode;
   shootDays: typeof shootDays;
+  todos: typeof todos;
   tools: typeof tools;
   waitlist: typeof waitlist;
   wrap: typeof wrap;

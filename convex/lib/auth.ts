@@ -37,3 +37,44 @@ export async function requireOrg(ctx: QueryCtx | MutationCtx) {
   if (!org) throw new Error("Organisation not provisioned");
   return { identity, org };
 }
+
+/**
+ * The caller's role in their active organisation, as Clerk puts it in the
+ * token: `org_role` ("org:admin") on a custom JWT template, or `o.rol`
+ * ("admin") in Clerk's compressed session claim. Null when the token carries
+ * neither, which means the role is unknown rather than "member".
+ */
+export function orgRoleFromIdentity(identity: Record<string, unknown>): string | null {
+  if (typeof identity.org_role === "string" && identity.org_role.length > 0) {
+    return identity.org_role;
+  }
+  const o = identity.o;
+  if (o && typeof o === "object" && "rol" in o && typeof (o as { rol: unknown }).rol === "string") {
+    return (o as { rol: string }).rol;
+  }
+  return null;
+}
+
+/**
+ * Whether the caller may change company-wide settings.
+ *
+ * An organisation admin may. A role that is present and is not admin may not.
+ * If the token carries no role at all (the Convex JWT template has not been
+ * given an `org_role` claim) the role is unknown, and we allow the change
+ * rather than lock every admin out. Adding `org_role: "{{org.role}}"` to the
+ * "convex" JWT template in Clerk turns enforcement on with no code change.
+ */
+export function canEditCompanySettings(identity: Record<string, unknown>): boolean {
+  const role = orgRoleFromIdentity(identity);
+  if (role === null) return true;
+  return role === "org:admin" || role === "admin";
+}
+
+/** Like requireOrg, but throws unless the caller may change company settings. */
+export async function requireOrgAdmin(ctx: QueryCtx | MutationCtx) {
+  const result = await requireOrg(ctx);
+  if (!canEditCompanySettings(result.identity as unknown as Record<string, unknown>)) {
+    throw new Error("Only an organisation admin can change company settings");
+  }
+  return result;
+}
