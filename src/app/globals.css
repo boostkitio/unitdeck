@@ -191,6 +191,19 @@
   h3 {
     break-after: avoid;
   }
+
+  /*
+   * Nothing floats over a printed page.
+   *
+   * A fixed element is repeated on every page, over whatever sits at its
+   * place, which is how the last rows of a kit list went missing under the
+   * phone tab bar, which is now hidden in print. The toast stack is the other
+   * fixed thing in the app: a message still on screen when somebody prints
+   * would be stamped on the page the same way.
+   */
+  [data-sonner-toaster] {
+    display: none !important;
+  }
 }
 
 /*

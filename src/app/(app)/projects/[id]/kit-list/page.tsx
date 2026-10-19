@@ -156,7 +156,7 @@ export default function KitListPage({ params }: { params: Promise<{ id: string }
 
         {/* Signed on collection and again on return: the list is the record of
             what left and what came back. */}
-        <footer className="mt-10 grid grid-cols-2 gap-8 border-t border-neutral-300 pt-6 text-[9pt]">
+        <footer className="mt-10 grid break-inside-avoid grid-cols-2 gap-8 border-t border-neutral-300 pt-6 text-[9pt]">
           {["Collected by", "Returned by"].map((label) => (
             <div key={label}>
               <p className="font-semibold text-neutral-700">{label}</p>
