@@ -27,6 +27,7 @@ import {
 import { Doc, Id } from "./_generated/dataModel";
 import {
   approvedRateLookup,
+  lineKey,
   lookupForQuote,
   rateCardLabel,
   resolveRate,
@@ -473,6 +474,35 @@ export const create = mutation({
         deliverables: template.deliverables,
       });
       await copyLines(ctx, template._id, quoteId);
+
+      // A template saved from one client's quote carries that client's card
+      // rates. Put those lines back on this quote's own rates (this client's
+      // card, or cost plus margins); a rate typed by hand stays as it is.
+      const templateRates = await lookupForQuote(ctx, template);
+      if (templateRates || clientRates) {
+        const copied = await ctx.db
+          .query("quoteLines")
+          .withIndex("by_quote", (q) => q.eq("quoteId", quoteId))
+          .collect();
+        for (const line of copied) {
+          const cardRate = templateRates?.get(lineKey(line.section, line.name));
+          const fromTemplateCard = cardRate !== undefined && cardRate === line.ratePence;
+          if (line.rateOverridden && !fromTemplateCard) continue;
+          const priced = resolveRate(
+            line,
+            clientRates?.lookup ?? null,
+            marginsOf(template),
+            template.roundToPence
+          );
+          if (priced.ratePence === line.ratePence && !!line.rateOverridden === priced.fromClientCard) {
+            continue;
+          }
+          await ctx.db.patch(line._id, {
+            ratePence: priced.ratePence,
+            rateOverridden: priced.fromClientCard ? true : undefined,
+          });
+        }
+      }
       return quoteId;
     }
 
@@ -1074,6 +1104,7 @@ export const newVersion = mutation({
   args: { id: v.id("quotes") },
   handler: async (ctx, args) => {
     const { org, quote } = await loadQuote(ctx, args.id);
+    if (quote.isTemplate) throw new Error("A template has no versions. Edit it, or start a quote from it.");
 
     const existing = await ctx.db
       .query("quotes")
@@ -1244,7 +1275,7 @@ export const listTemplates = query({
       .collect();
 
     const out = [];
-    for (const template of all.filter((q) => q.isTemplate === true)) {
+    for (const template of all.filter((q) => q.isTemplate === true && !q.supersededById)) {
       const [lines, overrides] = await Promise.all([
         ctx.db
           .query("quoteLines")
@@ -1570,6 +1601,7 @@ export const sendToClient = mutation({
     const quote = await ctx.db.get(args.id);
     if (!quote || quote.orgId !== org._id) throw new Error("Quote not found");
     if (quote.isTemplate) throw new Error("A template cannot be sent. Start a quote from it first.");
+    assertEditable(quote);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(args.to.trim())) {
       throw new Error("That does not look like an email address");
     }

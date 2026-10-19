@@ -628,6 +628,24 @@ export const remove = mutation({
       deleted++;
     }
 
+    const costs = await ctx.db
+      .query("projectCosts")
+      .withIndex("by_project", (q) => q.eq("projectId", args.id))
+      .take(1000);
+    for (const row of costs) {
+      await ctx.db.delete(row._id);
+      deleted++;
+    }
+
+    const tasks = await ctx.db
+      .query("todos")
+      .withIndex("by_org_project", (q) => q.eq("orgId", project.orgId).eq("projectId", args.id))
+      .take(1000);
+    for (const row of tasks) {
+      await ctx.db.delete(row._id);
+      deleted++;
+    }
+
     const notes = await ctx.db
       .query("projectUpdates")
       .withIndex("by_project", (q) => q.eq("projectId", args.id))

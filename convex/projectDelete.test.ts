@@ -233,3 +233,30 @@ test("another org cannot delete this project", async () => {
     /Project not found/,
   );
 });
+
+test("deleting a project takes its recorded costs and its to-dos with it", async () => {
+  const { t, ids, asA } = await setup();
+  await t.run(async (ctx) => {
+    await ctx.db.insert("projectCosts", {
+      orgId: ids.org,
+      projectId: ids.project,
+      category: "production",
+      description: "Van hire",
+      amountPence: 12000,
+    });
+    await ctx.db.insert("todos", {
+      orgId: ids.org,
+      projectId: ids.project,
+      title: "Book the van",
+      done: false,
+      createdBy: "user_a",
+    });
+    await ctx.db.insert("todos", { orgId: ids.org, title: "Not about this job", done: false, createdBy: "user_a" });
+  });
+
+  await asA.mutation(api.projects.remove, { id: ids.project });
+
+  expect(await t.run(async (ctx) => await ctx.db.query("projectCosts").collect())).toEqual([]);
+  const left = await t.run(async (ctx) => await ctx.db.query("todos").collect());
+  expect(left.map((row) => row.title)).toEqual(["Not about this job"]);
+});

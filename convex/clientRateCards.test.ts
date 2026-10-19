@@ -282,3 +282,41 @@ test("a client card cannot be applied to an earlier version of a quote", async (
     asMember.mutation(api.clientRateCards.applyToQuote, { quoteId })
   ).rejects.toThrow(/earlier version/);
 });
+
+test("a template saved from one client's quote does not carry that client's rates to another", async () => {
+  const { ids, asMember, asAdmin } = await setup();
+  await asMember.mutation(api.clientRateCards.setRate, {
+    clientId: ids.client,
+    itemId: ids.gaffer,
+    ratePence: 25000,
+  });
+  await asAdmin.mutation(api.clientRateCards.approve, { clientId: ids.client });
+  const source = await asMember.mutation(api.quotes.create, { clientId: ids.client });
+  const sourceQuote = await asMember.query(api.quotes.get, { id: source });
+  const dopLine = sourceQuote!.lines.find((l) => l.name === "Director of Photography")!;
+  await asMember.mutation(api.quotes.updateLine, { id: dopLine._id, ratePence: 50000 });
+  const template = await asMember.mutation(api.quotes.saveAsTemplate, { id: source, name: "Crew day" });
+
+  const forOther = await asMember.mutation(api.quotes.create, {
+    clientId: ids.other,
+    templateId: template,
+  });
+  const loaded = await asMember.query(api.quotes.get, { id: forOther });
+  // Veeam's £250 Gaffer goes back to cost plus margins for Acme.
+  expect(lineNamed(loaded, "Gaffer").ratePence).not.toBe(25000);
+  // A rate typed by hand on the template stays.
+  expect(lineNamed(loaded, "Director of Photography").ratePence).toBe(50000);
+
+  const forVeeam = await asMember.mutation(api.quotes.create, {
+    clientId: ids.client,
+    templateId: template,
+  });
+  expect(lineNamed(await asMember.query(api.quotes.get, { id: forVeeam }), "Gaffer").ratePence).toBe(25000);
+});
+
+test("a template has no versions", async () => {
+  const { asMember } = await setup();
+  const source = await asMember.mutation(api.quotes.create, {});
+  const template = await asMember.mutation(api.quotes.saveAsTemplate, { id: source, name: "Crew day" });
+  await expect(asMember.mutation(api.quotes.newVersion, { id: template })).rejects.toThrow(/template/);
+});
