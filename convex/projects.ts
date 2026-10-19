@@ -21,6 +21,7 @@ import { clearForProject } from "./projectClients";
 // Only current statuses are settable; legacy values remain readable but can
 // no longer be written.
 const statusValidator = v.union(
+  v.literal("quoting"),
   v.literal("not_booked"),
   v.literal("pencilled"),
   v.literal("confirmed")

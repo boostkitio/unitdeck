@@ -315,6 +315,7 @@ export default defineSchema({
     // `projects.migrateStatuses` rewrites them, after which the legacy
     // literals can be dropped from this union.
     status: v.union(
+      v.literal("quoting"),
       v.literal("not_booked"),
       v.literal("pencilled"),
       v.literal("confirmed"),

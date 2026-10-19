@@ -69,3 +69,12 @@ describe("needsAttention", () => {
     expect(needsAttention("delivered")).toBe(false);
   });
 });
+
+describe("quoting", () => {
+  it("comes first, before the job is booked, and is labelled", () => {
+    expect(PROJECT_STATUSES[0].value).toBe("quoting");
+    expect(statusLabel("quoting")).toBe("Quoting");
+    expect(normaliseStatus("quoting")).toBe("quoting");
+    expect(needsAttention("quoting")).toBe(true);
+  });
+});
