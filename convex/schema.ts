@@ -919,6 +919,15 @@ export default defineSchema({
     .index("by_project", ["projectId"])
     .index("by_sign_token", ["signToken"]),
 
+  // The secret behind an organisation's subscribable shoot-day calendar
+  // (convex/calendarFeed.ts). One row per organisation while the feed is on.
+  calendarFeeds: defineTable({
+    orgId: v.id("organisations"),
+    token: v.string(),
+  })
+    .index("by_org", ["orgId"])
+    .index("by_token", ["token"]),
+
   // The "Latest update" log on a production: short dated notes, newest first,
   // for when things change faster than the brief summary can keep up. The
   // time is the row's own creation time.
