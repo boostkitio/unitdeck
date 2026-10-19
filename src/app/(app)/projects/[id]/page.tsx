@@ -44,6 +44,7 @@ import { ShootDatesEditor } from "@/components/projects/shoot-dates-editor";
 import { LocationSection } from "@/components/projects/location-section";
 import { AccommodationSection } from "@/components/projects/accommodation-section";
 import { QuotesSection } from "@/components/quotes/quotes-section";
+import { CostsSection } from "@/components/projects/costs-section";
 import { NEW_CLIENT, NewClientDialog } from "@/components/clients/new-client-dialog";
 import { CrewSection } from "@/components/projects/crew-section";
 import { ProjectClientSection } from "@/components/projects/client-section";
@@ -301,6 +302,7 @@ function ProjectEditor({
       <ScheduleSection projectId={project._id} />
       <EquipmentSection projectId={project._id} kitListHref={kitListHref(project)} />
       <QuotesSection projectId={project._id} />
+      <CostsSection projectId={project._id} />
       <DocumentsSection projectId={project._id} />
       <CallSheetSection
         projectId={project._id}
