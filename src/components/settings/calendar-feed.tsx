@@ -85,29 +85,29 @@ export function CalendarFeed() {
             address like a password: anyone who has it can see the shoot days.
           </p>
           {canEdit && (
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={busy}
-              onClick={() =>
-                void run(
-                  () => enable({ replace: true }),
-                  "New address created. The old one has stopped working."
-                )
-              }
-            >
-              Replace the address
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={busy}
-              onClick={() => void run(() => disable({}), "Calendar address switched off.")}
-            >
-              Switch off
-            </Button>
-          </div>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={busy}
+                onClick={() =>
+                  void run(
+                    () => enable({ replace: true }),
+                    "New address created. The old one has stopped working."
+                  )
+                }
+              >
+                Replace the address
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={busy}
+                onClick={() => void run(() => disable({}), "Calendar address switched off.")}
+              >
+                Switch off
+              </Button>
+            </div>
           )}
         </div>
       )}

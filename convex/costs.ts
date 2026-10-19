@@ -5,6 +5,7 @@ import { requireOrg } from "./lib/auth";
 import { quoteCategoryValidator } from "./schema";
 import { lineCost } from "./lib/quoteMath";
 import { pickBudgetQuote, summariseCosts } from "./lib/costTracker";
+import { withoutSuperseded } from "./quotes";
 
 /**
  * The cost tracker: what was actually spent on a production, against the
@@ -57,12 +58,15 @@ export const forProject = query({
     const { org } = await requireOrg(ctx);
     await loadProject(ctx, org._id, args.projectId);
 
-    const quotes = (
-      await ctx.db
-        .query("quotes")
-        .withIndex("by_project", (q) => q.eq("projectId", args.projectId))
-        .collect()
-    ).filter((q) => q.archived !== true && q.orgId === org._id);
+    // Earlier versions of a quote are not a budget: only the latest counts.
+    const quotes = withoutSuperseded(
+      (
+        await ctx.db
+          .query("quotes")
+          .withIndex("by_project", (q) => q.eq("projectId", args.projectId))
+          .collect()
+      ).filter((q) => q.archived !== true && q.orgId === org._id && q.isTemplate !== true)
+    );
 
     const chosen =
       (args.quoteId ? quotes.find((q) => q._id === args.quoteId) : undefined) ??

@@ -10,6 +10,7 @@ import {
   lookupForQuote,
   rateCardLabel,
 } from "./lib/clientRates";
+import { assertEditable } from "./quotes";
 import { DEFAULT_MARGINS } from "./quotes";
 
 /**
@@ -290,6 +291,7 @@ export const applyToQuote = mutation({
     const { org } = await requireOrg(ctx);
     const quote = await ctx.db.get(args.quoteId);
     if (!quote || quote.orgId !== org._id) throw new Error("Quote not found");
+    assertEditable(quote);
     const next = await approvedRateLookup(ctx, org._id, quote.clientId);
     if (!next || !quote.clientName) {
       throw new Error("This client has no approved rate card");

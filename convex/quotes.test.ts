@@ -4,6 +4,7 @@ import { expect, test } from "vitest";
 import { api, internal } from "./_generated/api";
 import schema from "./schema";
 import { RATE_CARD_SEED } from "./lib/rateCardSeed";
+import type { Id } from "./_generated/dataModel";
 
 const modules = import.meta.glob("./**/*.ts");
 const p = (pounds: number) => Math.round(pounds * 100);
@@ -845,6 +846,286 @@ test("versions keep going up rather than colliding", async () => {
   );
   expect(numbers.map((n) => n.split("_")[2])).toEqual(["1", "2", "3"]);
   expect(new Set(numbers).size).toBe(3);
+});
+
+async function priced(asA: Awaited<ReturnType<typeof setup>>["asA"], quoteId: Id<"quotes">) {
+  await asA.mutation(api.quotes.addLine, {
+    quoteId,
+    category: "production",
+    name: "Camera Op",
+    unit: "day",
+    pax: 1,
+    unitAmount: 2,
+    costPence: p(400),
+  });
+}
+
+test("saving a new version links the family and numbers it", async () => {
+  const { ids, asA } = await setup();
+  const first = await asA.mutation(api.quotes.create, { projectId: ids.project });
+  const second = await asA.mutation(api.quotes.newVersion, { id: first });
+  const third = await asA.mutation(api.quotes.newVersion, { id: second });
+
+  const versions = await asA.query(api.quotes.versions, { id: first });
+  expect(versions.map((v) => v.version)).toEqual([1, 2, 3]);
+  expect(versions.map((v) => v.isLatest)).toEqual([false, false, true]);
+  // Any version lists the same family.
+  expect((await asA.query(api.quotes.versions, { id: third })).map((v) => v._id)).toEqual(
+    versions.map((v) => v._id)
+  );
+  expect((await asA.query(api.quotes.get, { id: third }))!.quote.version).toBe(3);
+});
+
+test("a quote that was never revised has no versions to list", async () => {
+  const { asA } = await setup();
+  const only = await asA.mutation(api.quotes.create, { title: "One go" });
+  expect(await asA.query(api.quotes.versions, { id: only })).toEqual([]);
+});
+
+test("an earlier version is read-only, but can still be copied or marked declined", async () => {
+  const { asA } = await setup();
+  const first = await asA.mutation(api.quotes.create, { title: "Docuseries" });
+  await priced(asA, first);
+  const line = (await asA.query(api.quotes.get, { id: first }))!.lines.find((l) => l.pax > 0)!;
+  await asA.mutation(api.quotes.newVersion, { id: first });
+
+  await expect(asA.mutation(api.quotes.update, { id: first, title: "Changed" })).rejects.toThrow(
+    /earlier version/
+  );
+  await expect(
+    asA.mutation(api.quotes.updateLine, { id: line._id, pax: 5 })
+  ).rejects.toThrow(/earlier version/);
+  await expect(asA.mutation(api.quotes.removeLine, { id: line._id })).rejects.toThrow(
+    /earlier version/
+  );
+  await expect(
+    asA.mutation(api.quotes.addLine, {
+      quoteId: first,
+      category: "post",
+      name: "Extra",
+      unit: "day",
+      costPence: p(100),
+    })
+  ).rejects.toThrow(/earlier version/);
+  await expect(asA.mutation(api.quotes.newVersion, { id: first })).rejects.toThrow(
+    /earlier version/
+  );
+
+  await asA.mutation(api.quotes.update, { id: first, status: "declined" });
+  expect((await asA.query(api.quotes.get, { id: first }))!.quote.status).toBe("declined");
+  const copy = await asA.mutation(api.quotes.duplicate, { id: first });
+  expect((await asA.query(api.quotes.get, { id: copy }))!.quote.supersededById).toBeUndefined();
+});
+
+test("only the latest version is listed, and a project's totals count it once", async () => {
+  const { ids, asA } = await setup();
+  const first = await asA.mutation(api.quotes.create, { projectId: ids.project });
+  await priced(asA, first);
+  const second = await asA.mutation(api.quotes.newVersion, { id: first });
+  await asA.mutation(api.quotes.updateLine, {
+    id: (await asA.query(api.quotes.get, { id: second }))!.lines.find((l) => l.pax > 0)!._id,
+    unitAmount: 4,
+  });
+  const other = await asA.mutation(api.quotes.create, { projectId: ids.project });
+
+  const onProject = await asA.query(api.quotes.listForProject, { projectId: ids.project });
+  expect(onProject.map((q) => q._id).sort()).toEqual([second, other].sort());
+  const everything = await asA.query(api.quotes.list, {});
+  expect(everything.map((q) => q._id).sort()).toEqual([second, other].sort());
+  const row = everything.find((q) => q._id === second)!;
+  expect(row.version).toBe(2);
+  expect(row.versionCount).toBe(2);
+
+  // The sum a production shows is the latest figure only, not v1 plus v2.
+  const sum = onProject.reduce((total, q) => total + q.totals.netTotal, 0);
+  const latest = (await asA.query(api.quotes.get, { id: second }))!.totals.netTotal;
+  expect(sum).toBe(latest);
+});
+
+test("an unattached quote is offered once, as its latest version", async () => {
+  const { asA } = await setup();
+  const first = await asA.mutation(api.quotes.create, { title: "Pitch" });
+  const second = await asA.mutation(api.quotes.newVersion, { id: first });
+  const loose = await asA.query(api.quotes.listUnattached, {});
+  expect(loose.map((q) => q._id)).toEqual([second]);
+});
+
+test("putting a revised quote on a production takes its earlier versions with it", async () => {
+  const { ids, t, asA } = await setup();
+  const first = await asA.mutation(api.quotes.create, { title: "Pitch" });
+  const second = await asA.mutation(api.quotes.newVersion, { id: first });
+  await asA.mutation(api.quotes.setProject, { id: second, projectId: ids.project });
+
+  const rows = await t.run(async (ctx) => [await ctx.db.get(first), await ctx.db.get(second)]);
+  expect(rows.map((r) => r!.projectId)).toEqual([ids.project, ids.project]);
+  expect(await asA.query(api.quotes.listUnattached, {})).toEqual([]);
+});
+
+test("archiving the latest version brings the one before it back into the list", async () => {
+  const { asA } = await setup();
+  const first = await asA.mutation(api.quotes.create, { title: "Pitch" });
+  const second = await asA.mutation(api.quotes.newVersion, { id: first });
+  await asA.mutation(api.quotes.setArchived, { id: second, archived: true });
+  expect((await asA.query(api.quotes.list, {})).map((q) => q._id)).toEqual([first]);
+});
+
+test("deleting the latest version makes the one before it editable again", async () => {
+  const { asA } = await setup();
+  const first = await asA.mutation(api.quotes.create, { title: "Pitch" });
+  const second = await asA.mutation(api.quotes.newVersion, { id: first });
+  await asA.mutation(api.quotes.setArchived, { id: second, archived: true });
+  await asA.mutation(api.quotes.remove, { id: second });
+
+  await asA.mutation(api.quotes.update, { id: first, title: "Pitch again" });
+  expect((await asA.query(api.quotes.get, { id: first }))!.quote.title).toBe("Pitch again");
+});
+
+test("another account sees no versions of your quote", async () => {
+  const { asA, asB } = await setup();
+  const first = await asA.mutation(api.quotes.create, { title: "Pitch" });
+  await asA.mutation(api.quotes.newVersion, { id: first });
+  expect(await asB.query(api.quotes.versions, { id: first })).toEqual([]);
+  await expect(asB.mutation(api.quotes.newVersion, { id: first })).rejects.toThrow(/not found/i);
+});
+
+// ---------------------------------------------------------------------------
+// Templates
+// ---------------------------------------------------------------------------
+
+async function aTemplate(asA: Awaited<ReturnType<typeof setup>>["asA"], projectId?: Id<"projects">) {
+  const source = await asA.mutation(api.quotes.create, { projectId, title: "GS package" });
+  await priced(asA, source);
+  await asA.mutation(api.quotes.update, { id: source, profitBp: 500 });
+  const template = await asA.mutation(api.quotes.saveAsTemplate, {
+    id: source,
+    name: "GS package",
+    description: "Two-day shoot with a small crew",
+  });
+  return { source, template };
+}
+
+test("a template is listed by name and description, and is not a live quote", async () => {
+  const { ids, asA } = await setup();
+  const { source, template } = await aTemplate(asA, ids.project);
+
+  const templates = await asA.query(api.quotes.listTemplates, {});
+  expect(templates).toHaveLength(1);
+  expect(templates[0]).toMatchObject({
+    _id: template,
+    name: "GS package",
+    description: "Two-day shoot with a small crew",
+    pricedLineCount: 1,
+  });
+
+  // The quote it came from is still the only live one, on the production.
+  expect((await asA.query(api.quotes.list, {})).map((q) => q._id)).toEqual([source]);
+  expect((await asA.query(api.quotes.listForProject, { projectId: ids.project })).map((q) => q._id)).toEqual([
+    source,
+  ]);
+  expect(await asA.query(api.quotes.listUnattached, {})).toEqual([]);
+  expect(await asA.query(api.quotes.list, { archivedOnly: true })).toEqual([]);
+});
+
+test("a template counts in no total, whether or not it carries lines", async () => {
+  const { ids, asA } = await setup();
+  const { source } = await aTemplate(asA, ids.project);
+  const live = await asA.query(api.quotes.get, { id: source });
+  const onProject = await asA.query(api.quotes.listForProject, { projectId: ids.project });
+  expect(onProject.reduce((sum, q) => sum + q.totals.netTotal, 0)).toBe(live!.totals.netTotal);
+});
+
+test("a template has no client and no production", async () => {
+  const { ids, asA } = await setup();
+  const { template } = await aTemplate(asA, ids.project);
+  const loaded = await asA.query(api.quotes.get, { id: template });
+  expect(loaded!.quote.isTemplate).toBe(true);
+  expect(loaded!.quote.clientName).toBeUndefined();
+  expect(loaded!.quote.projectId).toBeUndefined();
+  await expect(
+    asA.mutation(api.quotes.setProject, { id: template, projectId: ids.project })
+  ).rejects.toThrow(/template/i);
+  await expect(asA.mutation(api.projects.createFromQuote, { quoteId: template })).rejects.toThrow(
+    /template/i
+  );
+});
+
+test("a quote started from a template copies its lines and margins", async () => {
+  const { ids, asA } = await setup();
+  const { template } = await aTemplate(asA);
+
+  const quoteId = await asA.mutation(api.quotes.create, {
+    projectId: ids.project,
+    templateId: template,
+  });
+  const quote = await asA.query(api.quotes.get, { id: quoteId });
+  const from = await asA.query(api.quotes.get, { id: template });
+
+  expect(quote!.quote.isTemplate).toBeUndefined();
+  expect(quote!.quote.profitBp).toBe(500);
+  expect(quote!.quote.clientName).toBe("Alan");
+  expect(quote!.lines.map((l) => l.name)).toEqual(from!.lines.map((l) => l.name));
+  expect(quote!.totals.netTotal).toBe(from!.totals.netTotal);
+
+  // Editing the new quote leaves the template as it was.
+  await asA.mutation(api.quotes.updateLine, { id: quote!.lines[0]._id, pax: 9 });
+  expect((await asA.query(api.quotes.get, { id: template }))!.lines[0].pax).toBe(1);
+  // And it is a live quote now.
+  expect((await asA.query(api.quotes.list, {})).map((q) => q._id)).toContain(quoteId);
+});
+
+test("a template can be renamed, and needs a name", async () => {
+  const { asA } = await setup();
+  const { source, template } = await aTemplate(asA);
+  await asA.mutation(api.quotes.updateTemplate, { id: template, name: "GS two day", description: " " });
+  const [row] = await asA.query(api.quotes.listTemplates, {});
+  expect(row.name).toBe("GS two day");
+  expect(row.description).toBeNull();
+
+  await expect(asA.mutation(api.quotes.updateTemplate, { id: template, name: " " })).rejects.toThrow(
+    /name/i
+  );
+  // A live quote is not a template.
+  await expect(asA.mutation(api.quotes.updateTemplate, { id: source, name: "Nope" })).rejects.toThrow(
+    /not found/i
+  );
+  await expect(asA.mutation(api.quotes.saveAsTemplate, { id: source, name: "" })).rejects.toThrow(/name/i);
+});
+
+test("a template can be deleted without archiving it first, a quote cannot", async () => {
+  const { asA } = await setup();
+  const { source, template } = await aTemplate(asA);
+  await asA.mutation(api.quotes.remove, { id: template });
+  expect(await asA.query(api.quotes.listTemplates, {})).toEqual([]);
+  await expect(asA.mutation(api.quotes.remove, { id: source })).rejects.toThrow(/archive/i);
+});
+
+test("a template cannot be sent", async () => {
+  const { t, asA } = await setup();
+  const { template } = await aTemplate(asA);
+  const fileId = await t.run(async (ctx) => ctx.storage.store(new Blob(["pdf"])));
+  await expect(
+    asA.mutation(api.quotes.sendToClient, {
+      id: template,
+      to: "a@b.co",
+      fileId,
+      fileName: "x.pdf",
+    })
+  ).rejects.toThrow(/template/i);
+});
+
+test("templates belong to one account", async () => {
+  const { ids, asA, asB } = await setup();
+  const { template } = await aTemplate(asA);
+  expect(await asB.query(api.quotes.listTemplates, {})).toEqual([]);
+  await expect(asB.mutation(api.quotes.create, { templateId: template })).rejects.toThrow(
+    /template not found/i
+  );
+  await expect(asB.mutation(api.quotes.saveAsTemplate, { id: template, name: "Mine" })).rejects.toThrow(
+    /not found/i
+  );
+  await expect(
+    asA.mutation(api.quotes.create, { projectId: ids.project, templateId: ids.project as unknown as Id<"quotes"> })
+  ).rejects.toThrow();
 });
 
 // ---------------------------------------------------------------------------

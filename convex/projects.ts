@@ -19,6 +19,7 @@ import { contactsOf } from "./clients";
 import { clearForProject } from "./projectClients";
 import { cleanParking, parkingValidator } from "./lib/callSheetData";
 import { authorNameFor } from "./projectUpdates";
+import { setQuoteProject } from "./quotes";
 
 // Only current statuses are settable; legacy values remain readable but can
 // no longer be written.
@@ -304,6 +305,9 @@ export const createFromQuote = mutation({
     if (quote.archived) {
       throw new Error("Restore this quote before making a production from it");
     }
+    if (quote.isTemplate) {
+      throw new Error("A template cannot become a production. Start a quote from it first.");
+    }
 
     const name = quote.title?.trim() || quote.number.trim();
     if (name.length === 0) throw new Error("Project name is required");
@@ -326,7 +330,7 @@ export const createFromQuote = mutation({
       status: "not_booked",
       briefSummary: brief || undefined,
     });
-    await ctx.db.patch(args.quoteId, { projectId });
+    await setQuoteProject(ctx, quote, projectId);
     return projectId;
   },
 });

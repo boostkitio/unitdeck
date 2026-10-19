@@ -23,6 +23,9 @@ import { SyncedInput, SyncedTextarea } from "@/components/synced-text-field";
 import { saveStateLabel, useSyncedField } from "@/lib/use-debounced-save";
 import { AddLineDialog } from "@/components/quotes/add-line-dialog";
 import { QuoteRateCardNote } from "@/components/quotes/rate-card-note";
+import { QuoteVersions } from "@/components/quotes/quote-versions";
+import { SaveAsTemplateButton, TemplateBanner } from "@/components/quotes/quote-templates";
+import { QuoteExportButtons } from "@/components/quotes/quote-export-buttons";
 import { QuoteStatusChip } from "../page";
 import { formatPence, bpInput, parsePercent, parsePounds, poundsInput } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -93,6 +96,7 @@ function QuoteEditor({ quoteId, data }: { quoteId: Id<"quotes">; data: QuoteData
   const [busy, setBusy] = useState(false);
 
   const { quote, totals } = data;
+  const readOnly = quote.supersededById !== undefined;
 
   async function run(work: Promise<unknown>, failure: string, success?: string) {
     setBusy(true);
@@ -116,6 +120,8 @@ function QuoteEditor({ quoteId, data }: { quoteId: Id<"quotes">; data: QuoteData
           This quote is archived and kept for reference. Restore it with the button above, or delete it from the Quotes tab.
         </div>
       )}
+      {quote.isTemplate && <TemplateBanner name={quote.templateName ?? quote.number} />}
+      <QuoteVersions quoteId={quoteId} />
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 flex-1">
@@ -139,13 +145,15 @@ function QuoteEditor({ quoteId, data }: { quoteId: Id<"quotes">; data: QuoteData
               <span className="mr-2 text-xs">{saveStateLabel(nameState)}</span>
             )}
             <span className="font-mono text-xs">{quote.number}</span>
+            {quote.rootQuoteId && ` · Version ${quote.version ?? 1}`}
             {" · "}
             {data.project ? (
               <Link href={projectHref(data.project)} className="hover:underline">
                 {data.project.name}
               </Link>
-            ) : quote.archived ? (
-              // An archived quote is kept, not turned into a job.
+            ) : quote.archived || quote.isTemplate ? (
+              // An archived quote is kept, not turned into a job, and a
+              // template is something to start quotes from.
               "Not on a production yet"
             ) : (
               // A quote is usually written before there is a job. Creating
@@ -202,7 +210,7 @@ function QuoteEditor({ quoteId, data }: { quoteId: Id<"quotes">; data: QuoteData
           <Button
             variant="ghost"
             size="sm"
-            disabled={busy}
+            disabled={busy || readOnly}
             title="Adds any rate card lines this quote is missing. Removes unpriced lines that are no longer on the rate card. Anything priced is kept."
             onClick={() =>
               void run(
@@ -222,11 +230,15 @@ function QuoteEditor({ quoteId, data }: { quoteId: Id<"quotes">; data: QuoteData
           <Button variant="secondary" size="sm" render={<Link href={quoteViewHref(quote)} />}>
             Client copy
           </Button>
+          <QuoteExportButtons
+            quote={{ lines: data.lines, byCategory: data.byCategory, totals, vatBp: quote.vatBp }}
+            fileName={quote.number}
+          />
           <Button
             variant="secondary"
             size="sm"
-            disabled={busy}
-            title="Copies this quote as the next version, leaving what was sent exactly as it went out."
+            disabled={busy || readOnly}
+            title="Keeps this version as it is, read-only, and carries on editing a new version. Earlier versions stay one click away."
             onClick={() =>
               void run(
                 newVersion({ id: quoteId }).then((id) => router.push(quoteHref(id))),
@@ -234,7 +246,7 @@ function QuoteEditor({ quoteId, data }: { quoteId: Id<"quotes">; data: QuoteData
               )
             }
           >
-            New version
+            Save as new version
           </Button>
           <Button
             variant="secondary"
@@ -251,6 +263,12 @@ function QuoteEditor({ quoteId, data }: { quoteId: Id<"quotes">; data: QuoteData
           >
             Duplicate
           </Button>
+          {!quote.isTemplate && (
+            <SaveAsTemplateButton
+              quoteId={quoteId}
+              suggestedName={quote.title ?? quote.clientName ?? ""}
+            />
+          )}
           {/* Red, the same as archiving a production or a location. Deleting is
               not offered here at all: it lives beside the archived quote on the
               Quotes tab, so getting rid of one takes going to look for it. */}
@@ -271,7 +289,12 @@ function QuoteEditor({ quoteId, data }: { quoteId: Id<"quotes">; data: QuoteData
         </div>
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_20rem]">
+      {/* An earlier version is a record: nothing in it can be changed. The
+          server refuses as well, this just stops the boxes taking input. */}
+      <fieldset
+        disabled={readOnly}
+        className="m-0 mt-6 grid min-w-0 gap-6 border-0 p-0 lg:grid-cols-[1fr_20rem]"
+      >
         {/* Lines, by category */}
         <div className="min-w-0 space-y-6">
           <QuoteDetails quoteId={quoteId} data={data} />
@@ -490,7 +513,7 @@ function QuoteEditor({ quoteId, data }: { quoteId: Id<"quotes">; data: QuoteData
           </Card>
 
         </div>
-      </div>
+      </fieldset>
 
       {adding && (
         <AddLineDialog quoteId={quoteId} category={adding} onClose={() => setAdding(null)} />

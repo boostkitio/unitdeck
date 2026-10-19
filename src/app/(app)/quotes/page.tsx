@@ -20,6 +20,7 @@ import {
 import { SearchInput } from "@/components/search-input";
 import { NewQuoteDialog } from "@/components/quotes/new-quote-dialog";
 import { DeleteQuoteDialog } from "@/components/quotes/delete-quote-dialog";
+import { TemplatesDialog } from "@/components/quotes/quote-templates";
 import { matchesSearch } from "@/lib/search";
 import { formatPence } from "@/lib/money";
 import { statusLabel } from "@/lib/quote-labels";
@@ -57,6 +58,7 @@ export default function QuotesPage() {
   const archived = useQuery(api.quotes.list, organization ? { archivedOnly: true } : "skip");
   const [search, setSearch] = useState("");
   const [starting, setStarting] = useState(false);
+  const [managingTemplates, setManagingTemplates] = useState(false);
   const duplicate = useMutation(api.quotes.duplicate);
   const [duplicating, setDuplicating] = useState<Id<"quotes"> | null>(null);
 
@@ -99,6 +101,9 @@ export default function QuotesPage() {
         <div className="flex gap-2">
           <Button variant="secondary" size="sm" render={<Link href="/quotes/rate-card" />}>
             Rate card
+          </Button>
+          <Button variant="secondary" size="sm" onClick={() => setManagingTemplates(true)}>
+            Templates
           </Button>
           <Button size="sm" onClick={() => setStarting(true)}>
             New quote
@@ -154,6 +159,11 @@ export default function QuotesPage() {
                     >
                       <TableCell>
                         <span className="font-medium">{quote.number}</span>
+                        {quote.versionCount > 1 && (
+                          <span className="ml-2 text-xs text-muted-foreground">
+                            Version {quote.version} of {quote.versionCount}
+                          </span>
+                        )}
                         {quote.quoteType && (
                           <span className="ml-2 text-xs text-muted-foreground">
                             {quote.quoteType}
@@ -240,6 +250,7 @@ export default function QuotesPage() {
       </div>
 
       {starting && <NewQuoteDialog onClose={() => setStarting(false)} />}
+      {managingTemplates && <TemplatesDialog onClose={() => setManagingTemplates(false)} />}
     </div>
   );
 }

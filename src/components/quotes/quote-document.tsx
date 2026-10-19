@@ -79,6 +79,7 @@ export function QuoteDocument({
           <h1 className="font-heading text-2xl font-semibold tracking-tight">Quote</h1>
           <p className="mt-0.5 text-neutral-700">
             {quote.number}
+            {quote.rootQuoteId && ` · Version ${quote.version ?? 1}`}
             {quote.quoteType && ` · ${quote.quoteType}`}
           </p>
         </div>

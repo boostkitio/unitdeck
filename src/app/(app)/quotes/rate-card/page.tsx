@@ -44,6 +44,8 @@ import {
   type QuoteCategory,
 } from "@/lib/quote-labels";
 import { rateFromCost } from "../../../../../convex/lib/quoteMath";
+import { CsvExportButton } from "@/components/csv-export-button";
+import { RATE_CARD_CSV_HEADERS, rateCardCsvRows } from "@/lib/quote-export";
 
 /**
  * The rate card.
@@ -138,6 +140,13 @@ export default function RateCardPage() {
           <Button variant="secondary" size="sm" render={<Link href="/quotes/rate-card/clients" />}>
             Client rates
           </Button>
+          {/* For building or updating the products and services list in
+              QuickBooks, so a quote line and its product carry the same name. */}
+          <CsvExportButton
+            filename="rate-card"
+            headers={RATE_CARD_CSV_HEADERS}
+            rows={rateCardCsvRows(items ?? [], margins)}
+          />
           <RebuildDialog
             onRebuild={async () => {
               const result = await rebuild({});

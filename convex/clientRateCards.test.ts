@@ -266,3 +266,19 @@ test("only an admin can delete an approved card", async () => {
   await asAdmin.mutation(api.clientRateCards.remove, { clientId: ids.client });
   expect(await asAdmin.query(api.clientRateCards.list, {})).toEqual([]);
 });
+
+test("a client card cannot be applied to an earlier version of a quote", async () => {
+  const { ids, asMember, asAdmin } = await setup();
+  const quoteId = await asMember.mutation(api.quotes.create, { clientId: ids.client });
+  await asMember.mutation(api.clientRateCards.setRate, {
+    clientId: ids.client,
+    itemId: ids.gaffer,
+    ratePence: 25000,
+  });
+  await asAdmin.mutation(api.clientRateCards.approve, { clientId: ids.client });
+  await asMember.mutation(api.quotes.newVersion, { id: quoteId });
+
+  await expect(
+    asMember.mutation(api.clientRateCards.applyToQuote, { quoteId })
+  ).rejects.toThrow(/earlier version/);
+});

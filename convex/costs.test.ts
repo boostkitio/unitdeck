@@ -218,3 +218,14 @@ test("a cost cannot be linked to a line on another production's quote", async ()
     })
   ).rejects.toThrow(/not on a quote/);
 });
+
+test("an earlier version of a quote is not the budget, even if it was accepted", async () => {
+  const { ids, asA } = await setup();
+  const first = await quoteWithBudget(asA, ids.project as never);
+  await asA.mutation(api.quotes.update, { id: first.quoteId, status: "accepted" });
+  const latest = await asA.mutation(api.quotes.newVersion, { id: first.quoteId });
+
+  const view = await asA.query(api.costs.forProject, { projectId: ids.project });
+  expect(view.quote!._id).toBe(latest);
+  expect(view.quotes.map((q: { _id: string }) => q._id)).toEqual([latest]);
+});
