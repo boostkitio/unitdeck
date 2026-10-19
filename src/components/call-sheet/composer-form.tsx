@@ -137,7 +137,7 @@ export function ComposerForm({
 
       {/* Call times */}
       <section className="space-y-3">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-semibold">Call times</h3>
           <Button
             size="sm"
@@ -155,8 +155,9 @@ export function ComposerForm({
           </Button>
         </div>
         {(data.callTimes ?? []).map((ct) => (
-          <div key={ct.id} className="grid grid-cols-[1fr_auto_auto] items-center gap-2">
+          <div key={ct.id} className="grid grid-cols-2 items-center gap-2 sm:grid-cols-[1fr_auto_auto]">
             <Input
+              className="col-span-2 sm:col-span-1"
               placeholder="Label (e.g. Crew call)"
               value={ct.label}
               onChange={(e) =>
@@ -169,7 +170,7 @@ export function ComposerForm({
             />
             <Input
               type="time"
-              className="w-28"
+              className="w-full sm:w-28"
               value={ct.time}
               onChange={(e) =>
                 set({
@@ -182,7 +183,7 @@ export function ComposerForm({
             <Button
               size="sm"
               variant="ghost"
-              className="text-red-600"
+              className="justify-self-end text-red-600"
               onClick={() =>
                 set({ callTimes: (data.callTimes ?? []).filter((x) => x.id !== ct.id) })
               }
@@ -261,9 +262,9 @@ export function ComposerForm({
 
       {/* Crew */}
       <section className="space-y-3">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-semibold">Crew</h3>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Select
               value={null}
               onValueChange={(personId) => {
@@ -286,7 +287,7 @@ export function ComposerForm({
                 });
               }}
             >
-              <SelectTrigger className="w-48">
+              <SelectTrigger className="w-full sm:w-48">
                 <SelectValue placeholder="Add from people…" />
               </SelectTrigger>
               <SelectContent>
@@ -325,7 +326,7 @@ export function ComposerForm({
             key={row.id}
             className="space-y-2 rounded-md border border-border p-3"
           >
-            <div className="grid grid-cols-[1fr_1fr_auto] items-center gap-2">
+            <div className="grid grid-cols-2 items-center gap-2 sm:grid-cols-[1fr_1fr_auto]">
               <Input
                 placeholder="Name"
                 value={row.name}
@@ -350,7 +351,7 @@ export function ComposerForm({
               />
               <Input
                 type="time"
-                className="w-28"
+                className="w-full sm:w-28"
                 value={row.callTime}
                 onChange={(e) =>
                   set({
@@ -361,7 +362,7 @@ export function ComposerForm({
                 }
               />
             </div>
-            <div className="grid grid-cols-[1fr_1fr_auto] items-center gap-2">
+            <div className="grid grid-cols-2 items-center gap-2 sm:grid-cols-[1fr_1fr_auto]">
               <Input
                 type="email"
                 placeholder="Email (needed to send)"
@@ -388,7 +389,7 @@ export function ComposerForm({
               <Button
                 size="sm"
                 variant="ghost"
-                className="text-red-600"
+                className="col-span-2 justify-self-end text-red-600 sm:col-span-1"
                 onClick={() => set({ crew: data.crew.filter((c) => c.id !== row.id) })}
               >
                 Remove
@@ -400,7 +401,7 @@ export function ComposerForm({
 
       {/* Contact sections (e.g. Agency, Client, Contributors) */}
       <section className="space-y-4">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-semibold">Contact sections</h3>
           <Button
             size="sm"
@@ -419,8 +420,9 @@ export function ComposerForm({
         </div>
         {(data.contactSections ?? []).map((section) => (
           <div key={section.id} className="space-y-3 rounded-md border border-border p-3">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Input
+                className="min-w-40 flex-1"
                 placeholder="Section title (e.g. Agency, Client, Contributors)"
                 value={section.title}
                 onChange={(e) =>
@@ -446,7 +448,7 @@ export function ComposerForm({
                 Remove section
               </Button>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Select
                 value={null}
                 onValueChange={(personId) => {
@@ -475,7 +477,7 @@ export function ComposerForm({
                   });
                 }}
               >
-                <SelectTrigger className="w-48">
+                <SelectTrigger className="w-full sm:w-48">
                   <SelectValue placeholder="Add from people…" />
                 </SelectTrigger>
                 <SelectContent>
@@ -512,7 +514,7 @@ export function ComposerForm({
             </div>
             {section.rows.map((row) => (
               <div key={row.id} className="space-y-2 rounded-md border border-border p-3">
-                <div className="grid grid-cols-[1fr_1fr_1fr] items-center gap-2">
+                <div className="grid grid-cols-1 items-center gap-2 sm:grid-cols-3">
                   <Input
                     placeholder="Name"
                     value={row.name}
@@ -570,7 +572,7 @@ export function ComposerForm({
                     }
                   />
                 </div>
-                <div className="grid grid-cols-[1fr_1fr_auto_auto] items-center gap-2">
+                <div className="grid grid-cols-2 items-center gap-2 sm:grid-cols-[1fr_1fr_auto_auto]">
                   <Input
                     type="email"
                     placeholder="Email"
@@ -614,7 +616,7 @@ export function ComposerForm({
                   />
                   <Input
                     type="time"
-                    className="w-28"
+                    className="w-full sm:w-28"
                     value={row.callTime ?? ""}
                     onChange={(e) =>
                       set({
@@ -656,11 +658,36 @@ export function ComposerForm({
         ))}
       </section>
 
+      {/* Parking: printed under its own heading once anything is filled in. */}
+      <section className="space-y-3">
+        <h3 className="text-sm font-semibold">Parking</h3>
+        {(
+          [
+            ["where", "Where to park", "e.g. NCP on Great Eastern Street, level 2", 2],
+            ["address", "Address for the sat nav", "", 2],
+            ["notes", "Notes", "Cost, permits, loading, gate codes", 3],
+          ] as const
+        ).map(([field, label, placeholder, rows]) => (
+          <div key={field} className="space-y-2">
+            <Label htmlFor={`cs-parking-${field}`}>{label}</Label>
+            <Textarea
+              id={`cs-parking-${field}`}
+              rows={rows}
+              placeholder={placeholder}
+              value={data.parking?.[field] ?? ""}
+              onChange={(e) =>
+                set({ parking: { ...data.parking, [field]: e.target.value || undefined } })
+              }
+            />
+          </div>
+        ))}
+      </section>
+
       {/* Accommodation */}
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-semibold">Accommodation</h3>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {projectId && (
               <Button
                 size="sm"
@@ -897,7 +924,7 @@ function ScheduleEditor({
 
   return (
     <section className="space-y-3">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-semibold">{title}</h3>
         <Button
           size="sm"
@@ -918,29 +945,30 @@ function ScheduleEditor({
       </div>
       {schedule.map((block, i) => (
         <div key={block.id} className="rounded-md border border-border p-3">
-          <div className="flex items-start gap-2">
+          <div className="flex flex-wrap items-start gap-2">
             <Input
               type="time"
-              className="w-28"
+              className="w-[calc(50%-0.25rem)] sm:w-28"
               value={block.start}
               onChange={(e) => edit(block.id, { start: e.target.value })}
             />
             <Input
               type="time"
-              className="w-28"
+              className="w-[calc(50%-0.25rem)] sm:w-28"
               value={block.end ?? ""}
               onChange={(e) => edit(block.id, { end: e.target.value || undefined })}
             />
             <Input
+              className="min-w-40 flex-1"
               placeholder="What's happening"
               value={block.title}
               onChange={(e) => edit(block.id, { title: e.target.value })}
             />
           </div>
-          <div className="mt-2 flex items-center gap-2">
+          <div className="mt-2 flex flex-wrap items-center gap-2">
             <Input
               placeholder="Notes (optional)"
-              className="text-sm"
+              className="min-w-40 flex-1 text-sm"
               value={block.notes ?? ""}
               onChange={(e) => edit(block.id, { notes: e.target.value || undefined })}
             />

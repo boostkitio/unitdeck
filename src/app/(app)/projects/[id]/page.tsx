@@ -43,6 +43,7 @@ import { ProjectForecast } from "@/components/projects/project-forecast";
 import { ShootDatesEditor } from "@/components/projects/shoot-dates-editor";
 import { LocationSection } from "@/components/projects/location-section";
 import { AccommodationSection } from "@/components/projects/accommodation-section";
+import { ParkingSection } from "@/components/projects/parking-section";
 import { QuotesSection } from "@/components/quotes/quotes-section";
 import { NEW_CLIENT, NewClientDialog } from "@/components/clients/new-client-dialog";
 import { CrewSection } from "@/components/projects/crew-section";
@@ -290,6 +291,7 @@ function ProjectEditor({
       </Card>
 
       <LocationSection projectId={project._id} location={project.location} />
+      <ParkingSection projectId={project._id} parking={project.parking} />
       <AccommodationSection projectId={project._id} />
       <CrewSection projectId={project._id} projectName={project.name} kind="crew" />
       <CrewSection projectId={project._id} projectName={project.name} kind="talent" />

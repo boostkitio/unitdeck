@@ -1,5 +1,5 @@
 import type { CallSheetData, LocationEntry } from "../../../convex/lib/callSheetData";
-import { sheetDays, sheetHotels } from "../../../convex/lib/callSheetData";
+import { cleanParking, sheetDays, sheetHotels } from "../../../convex/lib/callSheetData";
 import { groupEquipmentBySupplier, callStrip, rowCallTime } from "./format";
 import { EmailLink, PhoneLink } from "@/components/contact-link";
 import { osmTiles } from "@/lib/maps";
@@ -64,6 +64,7 @@ export function CallSheetDocument({
   const days = sheetDays(data);
   const combined = days.length > 1;
   const hotels = sheetHotels(data);
+  const parking = cleanParking(data.parking);
   // Every place on the sheet once, in the order the dates reach them.
   const seen = new Set<string>();
   const locations = days
@@ -345,6 +346,35 @@ export function CallSheetDocument({
               </div>
             ))}
           </div>
+        </section>
+      )}
+
+      {/* Parking: the production's own, apart from any a location carries. */}
+      {parking && (
+        <section className="mt-5 break-inside-avoid">
+          <h2 className="border-b border-neutral-400 pb-1 text-[9pt] font-bold uppercase tracking-widest">
+            Parking
+          </h2>
+          <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[9pt]">
+            {parking.where && (
+              <>
+                <dt className="font-semibold">Where to park</dt>
+                <dd className="whitespace-pre-line">{parking.where}</dd>
+              </>
+            )}
+            {parking.address && (
+              <>
+                <dt className="font-semibold">Address</dt>
+                <dd className="whitespace-pre-line">{parking.address}</dd>
+              </>
+            )}
+            {parking.notes && (
+              <>
+                <dt className="font-semibold">Notes</dt>
+                <dd className="whitespace-pre-line">{parking.notes}</dd>
+              </>
+            )}
+          </dl>
         </section>
       )}
 

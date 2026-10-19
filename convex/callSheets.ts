@@ -4,6 +4,7 @@ import { requireOrg } from "./lib/auth";
 import {
   callSheetDataValidator,
   CallSheetData,
+  cleanParking,
   ContactSection,
   Hotel,
   SheetDay,
@@ -293,6 +294,7 @@ async function buildFromProject(
     sunrise: first.sunrise,
     sunset: first.sunset,
     hotels,
+    parking: cleanParking(project.parking),
     extraDays: extras.length > 0 ? extras : undefined,
   };
 }

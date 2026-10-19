@@ -1,6 +1,6 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
-import { callSheetDataValidator, invoicingValidator } from "./lib/callSheetData";
+import { callSheetDataValidator, invoicingValidator, parkingValidator } from "./lib/callSheetData";
 import { proposalValidator } from "./lib/agentProposals";
 import { documentDataValidator, releaseWordingValidator } from "./lib/documentData";
 
@@ -339,6 +339,10 @@ export default defineSchema({
     // Where the production is based. Individual shoot days can still carry
     // their own locations for call sheets; this is the project-level one.
     locationId: v.optional(v.id("locations")),
+    // Where the unit parks, for the whole production. Printed on the call
+    // sheet under its own heading when anything is filled in. Locations keep
+    // their own parking notes too, for a place that has a car park of its own.
+    parking: v.optional(parkingValidator),
     // The company's own reference for the job, used in the URL in place of a
     // document id. A string rather than a number so a house scheme like
     // "KLX-0042" works as well as plain counting. Optional because projects
