@@ -322,6 +322,7 @@ export default defineSchema({
     // `projects.migrateStatuses` rewrites them, after which the legacy
     // literals can be dropped from this union.
     status: v.union(
+      v.literal("quoting"),
       v.literal("not_booked"),
       v.literal("pencilled"),
       v.literal("confirmed"),
@@ -336,6 +337,10 @@ export default defineSchema({
     // project's booking state had been. It is its own flag now.
     archived: v.optional(v.boolean()),
     briefSummary: v.optional(v.string()),
+    // When the brief summary was last changed, and by whom, so nobody has to
+    // guess how stale it is. Absent on briefs written before this existed.
+    briefUpdatedAt: v.optional(v.number()),
+    briefUpdatedBy: v.optional(v.string()),
     // Where the production is based. Individual shoot days can still carry
     // their own locations for call sheets; this is the project-level one.
     locationId: v.optional(v.id("locations")),
@@ -943,4 +948,26 @@ export default defineSchema({
     .index("by_org", ["orgId"])
     .index("by_project", ["projectId"])
     .index("by_sign_token", ["signToken"]),
+
+  // The secret behind an organisation's subscribable shoot-day calendar
+  // (convex/calendarFeed.ts). One row per organisation while the feed is on.
+  calendarFeeds: defineTable({
+    orgId: v.id("organisations"),
+    token: v.string(),
+  })
+    .index("by_org", ["orgId"])
+    .index("by_token", ["token"]),
+
+  // The "Latest update" log on a production: short dated notes, newest first,
+  // for when things change faster than the brief summary can keep up. The
+  // time is the row's own creation time.
+  projectUpdates: defineTable({
+    orgId: v.id("organisations"),
+    projectId: v.id("projects"),
+    body: v.string(),
+    authorId: v.string(),
+    authorName: v.string(),
+  })
+    .index("by_project", ["projectId"])
+    .index("by_org", ["orgId"]),
 });

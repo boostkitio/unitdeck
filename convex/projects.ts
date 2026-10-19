@@ -18,10 +18,12 @@ import { geocodePlace } from "./lib/geocode";
 import { contactsOf } from "./clients";
 import { clearForProject } from "./projectClients";
 import { cleanParking, parkingValidator } from "./lib/callSheetData";
+import { authorNameFor } from "./projectUpdates";
 
 // Only current statuses are settable; legacy values remain readable but can
 // no longer be written.
 const statusValidator = v.union(
+  v.literal("quoting"),
   v.literal("not_booked"),
   v.literal("pencilled"),
   v.literal("confirmed")
@@ -343,7 +345,7 @@ export const update = mutation({
     ownerId: v.optional(v.union(v.string(), v.null())),
   },
   handler: async (ctx, args) => {
-    const { org } = await requireOrg(ctx);
+    const { identity, org } = await requireOrg(ctx);
     const project = await ctx.db.get(args.id);
     if (!project || project.orgId !== org._id) throw new Error("Project not found");
 
@@ -389,7 +391,15 @@ export const update = mutation({
       patch.jobNumber = jobNumber;
     }
     if (args.status !== undefined) patch.status = args.status;
-    if (args.briefSummary !== undefined) patch.briefSummary = args.briefSummary;
+    if (args.briefSummary !== undefined) {
+      patch.briefSummary = args.briefSummary;
+      // Stamp the edit, but only when the text really changed: autosave writes
+      // the same value back whenever the page is reopened.
+      if (args.briefSummary !== (project.briefSummary ?? "")) {
+        patch.briefUpdatedAt = Date.now();
+        patch.briefUpdatedBy = await authorNameFor(ctx, org._id, identity);
+      }
+    }
     if (args.locationId !== undefined) {
       if (args.locationId !== null) {
         const location = await ctx.db.get(args.locationId);
@@ -610,6 +620,15 @@ export const remove = mutation({
       .withIndex("by_project", (q) => q.eq("projectId", args.id))
       .take(1000);
     for (const row of kit) {
+      await ctx.db.delete(row._id);
+      deleted++;
+    }
+
+    const notes = await ctx.db
+      .query("projectUpdates")
+      .withIndex("by_project", (q) => q.eq("projectId", args.id))
+      .take(500);
+    for (const row of notes) {
       await ctx.db.delete(row._id);
       deleted++;
     }

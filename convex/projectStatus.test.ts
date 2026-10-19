@@ -142,3 +142,13 @@ test("the attention feed chases crew on every live production, whatever its stat
     new Set([ids.pencilled, ids.confirmed])
   );
 });
+
+test("a production can be set to Quoting, and it is not treated as a legacy status", async () => {
+  const { asA } = await setup();
+  const id = await asA.mutation(api.projects.create, { name: "Enquiry" });
+  await asA.mutation(api.projects.update, { id, status: "quoting" });
+
+  const projects = await asA.query(api.projects.list, {});
+  expect(projects[0].status).toBe("quoting");
+  expect(await asA.query(api.projects.legacyStatusCount, {})).toBe(0);
+});

@@ -19,6 +19,7 @@ export function statusLabel(value: string): string {
 // Traffic lights: nothing held is red, provisional is yellow, locked in is
 // green. Each pairing works on both light and dark surfaces.
 const STATUS_BADGE_CLASSES: Record<ProjectStatus, string> = {
+  quoting: "bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300",
   not_booked: "bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-300",
   pencilled: "bg-yellow-100 text-yellow-800 dark:bg-yellow-950/60 dark:text-yellow-300",
   confirmed: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300",

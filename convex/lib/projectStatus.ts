@@ -6,6 +6,7 @@
  * re-exports it.
  */
 export const PROJECT_STATUSES = [
+  { value: "quoting", label: "Quoting" },
   { value: "not_booked", label: "Not booked" },
   { value: "pencilled", label: "Pencilled" },
   { value: "confirmed", label: "Confirmed" },
@@ -41,7 +42,7 @@ export function normaliseStatus(value: string): ProjectStatus {
 }
 
 /** Statuses the dashboard treats as still needing work chased. */
-export const NEEDS_ATTENTION_STATUSES: ProjectStatus[] = ["not_booked", "pencilled"];
+export const NEEDS_ATTENTION_STATUSES: ProjectStatus[] = ["quoting", "not_booked", "pencilled"];
 
 /**
  * Archiving is stored as `projects.archived`, not as a status, but it belongs

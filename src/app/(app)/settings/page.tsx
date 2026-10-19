@@ -20,6 +20,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { YourName } from "@/components/settings/your-name";
 import { CalendarSync } from "@/components/settings/calendar-sync";
 import { QuoteTerms } from "@/components/settings/quote-terms";
+import { CalendarFeed } from "@/components/settings/calendar-feed";
 
 type Invoicing = Infer<typeof invoicingValidator>;
 type SettingsView = {
@@ -322,6 +323,8 @@ function SettingsForm({ settings }: { settings: SettingsView }) {
 
       <CalendarSync />
       </fieldset>
+
+      <CalendarFeed />
     </div>
   );
 }

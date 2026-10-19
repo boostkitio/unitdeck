@@ -717,3 +717,30 @@ test("the same unit clashes even when others like it are spare", async () => {
   // Five owned, two wanted: the count alone says nothing is wrong.
   expect(clashes[0].stock).toBe(5);
 });
+
+test("a job shooting on days with a gap is clear of one that falls in the gap, and clashes on a day it does share", async () => {
+  const { t, ids, asA, extra } = await setupClash();
+  await own(t, extra.orgId, "Sony FX9", 1);
+  // Monday and Friday, nothing between.
+  await shootOn(t, extra.orgId, ids.project, "2026-10-19");
+  await shootOn(t, extra.orgId, ids.project, "2026-10-23");
+  // The other job sits in the gap only.
+  await shootOn(t, extra.orgId, extra.other, "2026-10-21");
+  await asA.mutation(api.projectEquipment.add, { projectId: ids.project, item: "Sony FX9" });
+  await asA.mutation(api.projectEquipment.add, { projectId: extra.other, item: "Sony FX9" });
+
+  expect(
+    await asA.query(api.projectEquipment.clashesForProject, { projectId: ids.project }),
+  ).toEqual([]);
+  expect(
+    await asA.query(api.projectEquipment.bookedElsewhereForProject, { projectId: ids.project }),
+  ).toEqual([]);
+
+  // Move it onto the Friday, the later of the two separate days.
+  await shootOn(t, extra.orgId, extra.other, "2026-10-23");
+  const clashes = await asA.query(api.projectEquipment.clashesForProject, {
+    projectId: ids.project,
+  });
+  expect(clashes).toHaveLength(1);
+  expect(clashes[0].dates).toEqual(["2026-10-23"]);
+});

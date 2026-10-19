@@ -41,6 +41,7 @@ import { formatShootDate } from "@/lib/format-date";
 import { cn } from "@/lib/utils";
 import { SortableHead, sortRows, useTableSort } from "@/components/sortable-head";
 import { BriefDialog } from "@/components/agents/brief-dialog";
+import { FromQuoteDialog } from "@/components/projects/from-quote-dialog";
 import { projectHref } from "@/lib/routes";
 
 type SortKey = "job" | "name" | "client" | "location" | "date" | "status";
@@ -99,6 +100,7 @@ export default function ProjectsPage() {
   const migrateStatuses = useMutation(api.projects.migrateStatuses);
   const [migrating, setMigrating] = useState(false);
   const [briefOpen, setBriefOpen] = useState(false);
+  const [quoteOpen, setQuoteOpen] = useState(false);
 
   async function handleAssignJobNumbers() {
     setNumbering(true);
@@ -147,10 +149,14 @@ export default function ProjectsPage() {
           <Button variant="secondary" onClick={() => setBriefOpen(true)}>
             New from brief
           </Button>
+          <Button variant="secondary" onClick={() => setQuoteOpen(true)}>
+            From a quote
+          </Button>
           <CreateProjectDialog />
         </div>
       </div>
       {briefOpen && <BriefDialog onClose={() => setBriefOpen(false)} />}
+      {quoteOpen && <FromQuoteDialog onClose={() => setQuoteOpen(false)} />}
 
       {legacyCount !== undefined && legacyCount > 0 && (
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 px-4 py-3">

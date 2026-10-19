@@ -41,6 +41,7 @@ import { kitListHref, projectHref, projectRef } from "@/lib/routes";
 import { useCanonicalPath, useHeld, usePinnedRef } from "@/lib/use-canonical-path";
 import { ProjectForecast } from "@/components/projects/project-forecast";
 import { ShootDatesEditor } from "@/components/projects/shoot-dates-editor";
+import { LatestUpdateSection, stampedAt } from "@/components/projects/latest-update-section";
 import { LocationSection } from "@/components/projects/location-section";
 import { AccommodationSection } from "@/components/projects/accommodation-section";
 import { ParkingSection } from "@/components/projects/parking-section";
@@ -255,6 +256,12 @@ function ProjectEditor({
                 {saveStateLabel(briefState) ?? ""}
               </span>
             </div>
+            {project.briefUpdatedAt !== undefined && (
+              <p className="text-xs text-muted-foreground">
+                Brief last edited {stampedAt(project.briefUpdatedAt)}
+                {project.briefUpdatedBy ? ` by ${project.briefUpdatedBy}` : ""}
+              </p>
+            )}
             <Textarea
               id="brief"
               value={briefSummary}
@@ -290,6 +297,8 @@ function ProjectEditor({
           </div>
         </CardContent>
       </Card>
+
+      <LatestUpdateSection projectId={project._id} />
 
       <LocationSection projectId={project._id} location={project.location} />
       <ParkingSection projectId={project._id} parking={project.parking} />
