@@ -72,3 +72,13 @@ working backlog.
 - PDFs render through headless Chromium (`@sparticuz/chromium` on Vercel, the
   local Chrome in development), so PDF output on the deployed binary cannot be
   checked locally.
+- Admin-only actions (company settings, logo, quote terms link, calendar sync,
+  the shared calendar address, approving client rate cards) use `isOrgAdmin` /
+  `requireOrgAdmin` in `convex/lib/auth.ts`, which read the `org_role` claim of
+  Clerk's `convex` JWT template. A token without a role is not an admin, so the
+  claim must stay in that template (and be recreated on any new Clerk instance).
+- `/api/calendar/[token]` is public by design: an unguessable per-organisation
+  token serves that organisation's shoot days as an ICS feed.
+- Quote versions share `rootQuoteId`; an earlier one has `supersededById` and is
+  read-only (`assertEditable`). Anything that lists or totals quotes should go
+  through `withoutSuperseded` and skip `isTemplate` quotes.
