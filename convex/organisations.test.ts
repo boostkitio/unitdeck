@@ -19,7 +19,7 @@ test("org-scoped project listing works end to end", async () => {
   await t.run(async (ctx) =>
     ctx.db.insert("projects", { orgId, name: "Shoot A", status: "brief" })
   );
-  const asUser = t.withIdentity({ subject: "user_1", org_id: "org_test1" });
+  const asUser = t.withIdentity({ subject: "user_1", org_id: "org_test1", org_role: "org:admin" });
   const projects = await asUser.query(api.projects.list, {});
   expect(projects).toHaveLength(1);
   expect(projects[0].name).toBe("Shoot A");
@@ -30,7 +30,7 @@ async function setup() {
   await t.run(async (ctx) => {
     await ctx.db.insert("organisations", { name: "Klaxon", clerkOrgId: "org_a" });
   });
-  return { t, asA: t.withIdentity({ subject: "user_a", org_id: "org_a" }) };
+  return { t, asA: t.withIdentity({ subject: "user_a", org_id: "org_a", org_role: "org:admin" }) };
 }
 
 test("updateSettings persists and settingsView reads it back", async () => {
@@ -101,4 +101,12 @@ test("callSheetDefaults returns the mergeable defaults", async () => {
   const defaults = await asA.query(api.organisations.callSheetDefaults, {});
   expect(defaults.confidential).toBe(true);
   expect(defaults.invoicing?.invoiceEmail).toBe("invoices@klaxon.studio");
+});
+
+test("a token with no organisation role cannot change company settings", async () => {
+  const { t } = await setup();
+  const noRole = t.withIdentity({ subject: "user_x", org_id: "org_a" });
+  await expect(
+    noRole.mutation(api.organisations.updateSettings, { brandColor: "#000000" })
+  ).rejects.toThrow("Only an organisation admin");
 });

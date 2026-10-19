@@ -33,13 +33,8 @@ export function clerkOrgIdFromIdentity(identity: Record<string, unknown>): strin
  * the legacy claims, or `o.rol` ("admin") in the compressed shape.
  */
 export function isOrgAdmin(identity: Record<string, unknown>): boolean {
-  if (identity.org_role === "org:admin") return true;
-  const o = identity.o;
-  if (o && typeof o === "object" && "rol" in o) {
-    const rol = (o as { rol: unknown }).rol;
-    return rol === "admin" || rol === "org:admin";
-  }
-  return false;
+  const role = orgRoleFromIdentity(identity);
+  return role === "org:admin" || role === "admin";
 }
 
 export async function requireOrg(ctx: QueryCtx | MutationCtx) {
@@ -72,18 +67,12 @@ export function orgRoleFromIdentity(identity: Record<string, unknown>): string |
 }
 
 /**
- * Whether the caller may change company-wide settings.
- *
- * An organisation admin may. A role that is present and is not admin may not.
- * If the token carries no role at all (the Convex JWT template has not been
- * given an `org_role` claim) the role is unknown, and we allow the change
- * rather than lock every admin out. Adding `org_role: "{{org.role}}"` to the
- * "convex" JWT template in Clerk turns enforcement on with no code change.
+ * Whether the caller may change company-wide settings: organisation admins
+ * only. The live "convex" JWT template carries `org_role`, so a token with no
+ * role is treated as not an admin.
  */
 export function canEditCompanySettings(identity: Record<string, unknown>): boolean {
-  const role = orgRoleFromIdentity(identity);
-  if (role === null) return true;
-  return role === "org:admin" || role === "admin";
+  return isOrgAdmin(identity);
 }
 
 /** Like requireOrg, but throws unless the caller may change company settings. */

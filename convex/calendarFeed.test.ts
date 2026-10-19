@@ -15,8 +15,8 @@ async function setup() {
   });
   return {
     t,
-    asA: t.withIdentity({ subject: "user_a", org_id: "org_a" }),
-    asB: t.withIdentity({ subject: "user_b", org_id: "org_b" }),
+    asA: t.withIdentity({ subject: "user_a", org_id: "org_a", org_role: "org:admin" }),
+    asB: t.withIdentity({ subject: "user_b", org_id: "org_b", org_role: "org:admin" }),
   };
 }
 

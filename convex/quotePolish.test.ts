@@ -10,7 +10,7 @@ const modules = import.meta.glob("./**/*.ts");
 async function setup() {
   const t = convexTest(schema, modules);
   await t.run((ctx) => ctx.db.insert("organisations", { name: "Klaxon", clerkOrgId: "org_a" }));
-  return { t, asA: t.withIdentity({ subject: "user_a", org_id: "org_a" }) };
+  return { t, asA: t.withIdentity({ subject: "user_a", org_id: "org_a", org_role: "org:admin" }) };
 }
 
 test("a new quote does not carry the estimates statement as a caveat", async () => {
