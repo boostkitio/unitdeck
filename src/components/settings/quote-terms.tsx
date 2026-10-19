@@ -45,9 +45,10 @@ export function QuoteTerms() {
           type="url"
           placeholder="https://example.com/terms"
           value={value}
+          disabled={!settings.canEdit}
           onChange={(e) => setDraft(e.target.value)}
         />
-        <Button disabled={saving || value === stored} onClick={() => void submit()}>
+        <Button disabled={!settings.canEdit || saving || value === stored} onClick={() => void submit()}>
           {saving ? "Saving…" : "Save link"}
         </Button>
       </div>

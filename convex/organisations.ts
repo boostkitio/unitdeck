@@ -74,7 +74,7 @@ export const updateSettings = mutation({
 export const setTermsUrl = mutation({
   args: { termsUrl: v.string() },
   handler: async (ctx, args) => {
-    const { org } = await requireOrg(ctx);
+    const { org } = await requireOrgAdmin(ctx);
     const termsUrl = normaliseTermsUrl(args.termsUrl);
     if (termsUrl === "invalid") throw new Error("That does not look like a web address.");
     await ctx.db.patch(org._id, { settings: { ...org.settings, termsUrl: termsUrl ?? undefined } });
