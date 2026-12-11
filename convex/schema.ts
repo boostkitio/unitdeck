@@ -163,6 +163,12 @@ export default defineSchema({
     profitBp: v.number(),
     insuranceBp: v.number(),
     vatBp: v.number(),
+    /**
+     * The job is outside the scope of UK VAT, e.g. a client abroad. No VAT is
+     * charged and the client copy says so. The rate is kept, so switching it
+     * back on puts the quote back on the rate it had.
+     */
+    vatOutOfScope: v.optional(v.boolean()),
     /** What a derived rate is rounded up to. £5 in the sheet. */
     roundToPence: v.number(),
     discountPence: v.optional(v.number()),
@@ -202,6 +208,12 @@ export default defineSchema({
     /** Whether the rate was typed rather than derived, e.g. a pass-through. */
     rateOverridden: v.optional(v.boolean()),
     sortOrder: v.optional(v.number()),
+    /**
+     * Where the line was put by hand within its section. Absent until somebody
+     * arranges the section (or renames a line in it), and from then on it
+     * beats the rate card's order inside that section.
+     */
+    position: v.optional(v.number()),
   })
     .index("by_org", ["orgId"])
     .index("by_quote", ["quoteId"]),

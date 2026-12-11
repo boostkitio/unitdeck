@@ -1,9 +1,11 @@
 import type { Metadata, Viewport } from "next";
+import { Analytics } from "@vercel/analytics/next";
 import { Geist, Geist_Mono, Unbounded } from "next/font/google";
-import { BRAND, SITE_URL } from "@/lib/brand";
+import { BRAND } from "@/lib/brand";
 import { ConvexClientProvider } from "./ConvexClientProvider";
 import { ThemeProvider } from "./theme-provider";
 import { ServiceWorkerRegister } from "@/components/pwa/service-worker-register";
+import { ClickTracking } from "@/components/analytics/click-tracking";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -33,13 +35,6 @@ export const metadata: Metadata = {
     template: `%s · ${BRAND.name}`,
   },
   description: BRAND.description,
-  metadataBase: new URL(SITE_URL),
-  openGraph: {
-    type: "website",
-    siteName: BRAND.name,
-    locale: "en_GB",
-  },
-  twitter: { card: "summary_large_image" },
   appleWebApp: {
     capable: true,
     title: "UnitDeck",
@@ -63,6 +58,8 @@ export default function RootLayout({
         <ThemeProvider>
           <ConvexClientProvider>{children}</ConvexClientProvider>
         </ThemeProvider>
+        <Analytics />
+        <ClickTracking />
       </body>
     </html>
   );

@@ -1,24 +1,14 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import { HeaderAuthLink, HeroAuthAction } from "./home-auth";
 import { Logo } from "@/components/logo";
-import { HomeCta, HomeHeaderLink } from "@/components/marketing/home-auth";
-import { JsonLd } from "@/components/marketing/json-ld";
-import { MarketingLinks } from "@/components/marketing/marketing-links";
 import { BRAND, SITE_URL } from "@/lib/brand";
-import { pageMetadata } from "@/lib/seo";
+import { JsonLd, marketingMetadata } from "@/lib/marketing-metadata";
 
-const TITLE = `${BRAND.name}: video production management software`;
-
-export const metadata = {
-  ...pageMetadata({
-    title: TITLE,
-    description:
-      "Production management software for video production companies: plan shoot days, book crew and kit, send call sheets, quote clients and get releases signed.",
-    path: "/",
-  }),
-  // The brand is already in the title, so skip the layout's "· UnitDeck" suffix.
-  title: { absolute: TITLE },
-  alternates: { canonical: SITE_URL },
-};
+export const metadata: Metadata = marketingMetadata({
+  description: BRAND.description,
+  path: "",
+});
 
 const FEATURES = [
   {
@@ -47,40 +37,32 @@ const FEATURES = [
   },
 ] as const;
 
-const ORGANISATION = {
-  "@context": "https://schema.org",
-  "@type": "Organization",
-  "@id": `${SITE_URL}/#organisation`,
-  name: BRAND.name,
-  url: SITE_URL,
-};
-
-const WEBSITE = {
-  "@context": "https://schema.org",
-  "@type": "WebSite",
-  "@id": `${SITE_URL}/#website`,
-  name: BRAND.name,
-  url: SITE_URL,
-  publisher: { "@id": `${SITE_URL}/#organisation` },
-};
-
-const SOFTWARE = {
-  "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
-  name: BRAND.name,
-  url: SITE_URL,
-  applicationCategory: "BusinessApplication",
-  operatingSystem: "Web",
-  description: BRAND.description,
-  publisher: { "@id": `${SITE_URL}/#organisation` },
-};
-
 export default function Home() {
   return (
     <main className="relative flex min-h-screen flex-col overflow-hidden bg-neutral-950 text-neutral-50">
-      <JsonLd data={ORGANISATION} />
-      <JsonLd data={WEBSITE} />
-      <JsonLd data={SOFTWARE} />
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@graph": [
+            {
+              "@type": "Organization",
+              "@id": `${SITE_URL}/#organization`,
+              name: BRAND.name,
+              url: SITE_URL,
+              logo: `${SITE_URL}/icon.svg`,
+            },
+            {
+              "@type": "WebSite",
+              "@id": `${SITE_URL}/#website`,
+              name: BRAND.name,
+              url: SITE_URL,
+              description: BRAND.description,
+              inLanguage: "en-GB",
+              publisher: { "@id": `${SITE_URL}/#organization` },
+            },
+          ],
+        }}
+      />
       {/* Background video. Decorative only: muted, looped, hidden from AT. */}
       <video
         autoPlay
@@ -103,7 +85,7 @@ export default function Home() {
 
       <div className="relative z-10 flex min-h-screen flex-col">
         <header className="flex items-center justify-end px-8 py-6">
-          <HomeHeaderLink />
+          <HeaderAuthLink />
         </header>
         <section className="flex min-h-[calc(100vh-5rem)] flex-col items-center justify-center px-8 pb-20 text-center">
           <Logo size={32} className="mb-8" />
@@ -115,7 +97,7 @@ export default function Home() {
             {BRAND.description}
           </p>
           <div className="mt-8">
-            <HomeCta />
+            <HeroAuthAction />
           </div>
         </section>
         <section className="mx-auto w-full max-w-5xl px-8 pb-20">
@@ -148,7 +130,31 @@ export default function Home() {
           <span className="text-sm text-neutral-400">
             {BRAND.name} · {BRAND.domain}
           </span>
-          <MarketingLinks className="text-sm text-neutral-300 hover:text-white" />
+          <nav aria-label="Compare and free tools">
+            <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+              <li>
+                <Link
+                  className="text-neutral-300 hover:text-white"
+                  href="/compare/studiobinder-alternative"
+                >
+                  StudioBinder alternative
+                </Link>
+              </li>
+              <li>
+                <Link className="text-neutral-300 hover:text-white" href="/compare/yamdu-alternative">
+                  Yamdu alternative
+                </Link>
+              </li>
+              <li>
+                <Link
+                  className="text-neutral-300 hover:text-white"
+                  href="/templates/call-sheet-template"
+                >
+                  Free call sheet template
+                </Link>
+              </li>
+            </ul>
+          </nav>
         </footer>
       </div>
     </main>

@@ -795,6 +795,39 @@ test("the house caveats win over the standing ones where there are any", async (
 // Versions
 // ---------------------------------------------------------------------------
 
+test("VAT can be switched off for a job outside its scope, and back on", async () => {
+  const { ids, asA } = await setup();
+  const quoteId = await asA.mutation(api.quotes.create, { projectId: ids.project });
+  await asA.mutation(api.quotes.addLine, {
+    quoteId,
+    category: "production",
+    name: "Director",
+    unit: "day",
+    pax: 1,
+    unitAmount: 1,
+    costPence: p(100),
+    ratePence: p(1000),
+  });
+
+  await asA.mutation(api.quotes.update, { id: quoteId, vatOutOfScope: true });
+  const off = (await asA.query(api.quotes.get, { id: quoteId }))!;
+  expect(off.quote.vatOutOfScope).toBe(true);
+  expect(off.totals.vat).toBe(0);
+  expect(off.totals.grossTotal).toBe(off.totals.netTotal);
+  // The rate is kept for when it goes back on.
+  expect(off.quote.vatBp).toBe(2000);
+
+  // A new version of a US job is still a US job.
+  const next = await asA.mutation(api.quotes.newVersion, { id: quoteId });
+  const copied = (await asA.query(api.quotes.get, { id: next }))!;
+  expect(copied.quote.vatOutOfScope).toBe(true);
+
+  await asA.mutation(api.quotes.update, { id: quoteId, vatOutOfScope: false });
+  const on = (await asA.query(api.quotes.get, { id: quoteId }))!;
+  expect(on.quote.vatOutOfScope).toBeUndefined();
+  expect(on.totals.vat).toBe(Math.round(on.totals.netTotal * 0.2));
+});
+
 test("a new version is a copy, numbered on, with the old one left as sent", async () => {
   const { ids, asA } = await setup();
   const first = await asA.mutation(api.quotes.create, {
@@ -1120,6 +1153,88 @@ test("moving a line to another category takes it out of its old section", async 
   // A camera printed under a CAMERAS heading inside Post Production is
   // nonsense, so the heading goes with the move.
   expect(moved.section).toBeUndefined();
+});
+
+/** The ids of one section's lines, in the order the quote reads them. */
+function sectionIds(data: { lines: { _id: string; section?: string }[] }, section: string) {
+  return data.lines.filter((l) => l.section === section).map((l) => l._id);
+}
+
+test("renaming a line keeps it where it was in its section", async () => {
+  const { asA, ids } = await setup();
+  await asA.mutation(api.rateCard.seed, {});
+  const id = await asA.mutation(api.quotes.create, { projectId: ids.project });
+  const before = (await asA.query(api.quotes.get, { id }))!;
+  const order = sectionIds(before, "CAMERAS");
+  expect(order.length).toBeGreaterThan(2);
+
+  // The second camera, renamed to something the card has never heard of —
+  // which used to send it to the bottom of the section.
+  await asA.mutation(api.quotes.updateLine, { id: order[1] as never, name: "B camera (client's own)" });
+
+  const after = (await asA.query(api.quotes.get, { id }))!;
+  expect(sectionIds(after, "CAMERAS")).toEqual(order);
+  expect(after.lines.find((l) => l._id === order[1])!.name).toBe("B camera (client's own)");
+});
+
+test("lines can be arranged by hand within their section", async () => {
+  const { asA, ids } = await setup();
+  await asA.mutation(api.rateCard.seed, {});
+  const id = await asA.mutation(api.quotes.create, { projectId: ids.project });
+  const before = (await asA.query(api.quotes.get, { id }))!;
+  const order = sectionIds(before, "CAMERAS");
+  const sections = before.lines.map((l) => l.section);
+
+  const wanted = [order[2], order[0], ...order.filter((_, i) => i !== 0 && i !== 2)];
+  await asA.mutation(api.quotes.reorderLines, { quoteId: id, orderedIds: wanted as never });
+
+  const after = (await asA.query(api.quotes.get, { id }))!;
+  expect(sectionIds(after, "CAMERAS")).toEqual(wanted);
+  // The sections themselves stay where the card puts them.
+  expect(after.lines.map((l) => l.section)).toEqual(sections);
+
+  // A line added since lands at the end of the arranged section.
+  const added = await asA.mutation(api.quotes.addLine, {
+    quoteId: id,
+    category: "equipment",
+    section: "CAMERAS",
+    name: "Sony FX9 Camera",
+    unit: "day",
+    costPence: 10000,
+  });
+  const later = (await asA.query(api.quotes.get, { id }))!;
+  expect(sectionIds(later, "CAMERAS")).toEqual([...wanted, added]);
+
+  // And the arrangement survives a copy.
+  const copy = await asA.mutation(api.quotes.duplicate, { id });
+  const copied = (await asA.query(api.quotes.get, { id: copy }))!;
+  const names = (d: typeof later) =>
+    d.lines.filter((l) => l.section === "CAMERAS").map((l) => l.name);
+  expect(names(copied)).toEqual(names(later));
+});
+
+test("a line cannot be dragged into another section", async () => {
+  const { asA, ids } = await setup();
+  await asA.mutation(api.rateCard.seed, {});
+  const id = await asA.mutation(api.quotes.create, { projectId: ids.project });
+  const data = (await asA.query(api.quotes.get, { id }))!;
+  const mixed = [sectionIds(data, "CAMERAS")[0], sectionIds(data, "LENSES")[0]];
+  await expect(
+    asA.mutation(api.quotes.reorderLines, { quoteId: id, orderedIds: mixed as never })
+  ).rejects.toThrow(/within their section/);
+});
+
+test("another account cannot rearrange your quote", async () => {
+  const { asA, asB, ids } = await setup();
+  await asA.mutation(api.rateCard.seed, {});
+  const id = await asA.mutation(api.quotes.create, { projectId: ids.project });
+  const data = (await asA.query(api.quotes.get, { id }))!;
+  await expect(
+    asB.mutation(api.quotes.reorderLines, {
+      quoteId: id,
+      orderedIds: sectionIds(data, "CAMERAS").reverse() as never,
+    })
+  ).rejects.toThrow();
 });
 
 test("a render token reads the quote, and only until it expires", async () => {

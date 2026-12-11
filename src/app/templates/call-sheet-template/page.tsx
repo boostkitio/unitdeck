@@ -1,12 +1,12 @@
+import type { Metadata } from "next";
 import { MarketingShell } from "@/components/marketing/marketing-shell";
 import { CallSheetMaker } from "@/components/marketing/call-sheet-maker";
-import { JsonLd, breadcrumbList } from "@/components/marketing/json-ld";
-import { BRAND } from "@/lib/brand";
-import { pageMetadata } from "@/lib/seo";
+import { BRAND, SITE_URL } from "@/lib/brand";
+import { JsonLd, breadcrumbs, marketingMetadata } from "@/lib/marketing-metadata";
 
 const PATH = "/templates/call-sheet-template";
 
-export const metadata = pageMetadata({
+export const metadata: Metadata = marketingMetadata({
   title: "Free call sheet template: fill in online, download PDF",
   description:
     "Free call sheet template for film, video and photo shoots. Fill it in online and download a PDF with call times, schedule, location, crew and safety notes.",
@@ -43,21 +43,37 @@ const FAQS = [
   },
 ] as const;
 
-const FAQ_SCHEMA = {
-  "@context": "https://schema.org",
-  "@type": "FAQPage",
-  mainEntity: FAQS.map((faq) => ({
-    "@type": "Question",
-    name: faq.question,
-    acceptedAnswer: { "@type": "Answer", text: faq.answer },
-  })),
-};
-
 export default function CallSheetTemplatePage() {
   return (
     <MarketingShell source="template-call-sheet">
-      <JsonLd data={breadcrumbList([{ name: "Free call sheet template", path: PATH }])} />
-      <JsonLd data={FAQ_SCHEMA} />
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@graph": [
+            {
+              "@type": "WebApplication",
+              name: "Free call sheet template",
+              url: `${SITE_URL}${PATH}`,
+              description:
+                "Fill in a call sheet template online and download it as a PDF: call times, schedule, location with parking and nearest A&E, crew list, key contacts and safety notes.",
+              applicationCategory: "BusinessApplication",
+              operatingSystem: "Web browser",
+              isAccessibleForFree: true,
+              offers: { "@type": "Offer", price: "0", priceCurrency: "GBP" },
+              provider: { "@type": "Organization", name: BRAND.name, url: SITE_URL },
+            },
+            breadcrumbs([{ name: "Free call sheet template", path: PATH }]),
+            {
+              "@type": "FAQPage",
+              mainEntity: FAQS.map((faq) => ({
+                "@type": "Question",
+                name: faq.question,
+                acceptedAnswer: { "@type": "Answer", text: faq.answer },
+              })),
+            },
+          ],
+        }}
+      />
 
       <h1 className="mt-4 text-3xl font-bold tracking-tight">Free call sheet template</h1>
       <p className="mt-4 text-neutral-600">

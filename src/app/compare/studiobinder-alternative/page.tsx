@@ -1,21 +1,26 @@
+import type { Metadata } from "next";
 import { MarketingShell } from "@/components/marketing/marketing-shell";
-import { JsonLd, breadcrumbList } from "@/components/marketing/json-ld";
 import { BRAND } from "@/lib/brand";
-import { pageMetadata } from "@/lib/seo";
+import { JsonLd, breadcrumbs, marketingMetadata } from "@/lib/marketing-metadata";
 
 const PATH = "/compare/studiobinder-alternative";
 
-export const metadata = pageMetadata({
-  title: "StudioBinder alternative for video production companies",
+export const metadata: Metadata = marketingMetadata({
+  title: "StudioBinder alternative for video production",
   description:
-    "A StudioBinder alternative for corporate and branded video: AI call sheets from the client brief, live crew confirmations and PDFs that match the preview.",
+    "How UnitDeck compares with StudioBinder for corporate and branded video companies: AI call sheets from the client brief, live crew confirmations and reliable PDFs.",
   path: PATH,
 });
 
 export default function StudioBinderAlternativePage() {
   return (
     <MarketingShell source="compare-studiobinder">
-      <JsonLd data={breadcrumbList([{ name: "StudioBinder alternative", path: PATH }])} />
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          ...breadcrumbs([{ name: "StudioBinder alternative", path: PATH }]),
+        }}
+      />
       <h1 className="mt-4 text-3xl font-bold tracking-tight">
         A StudioBinder alternative built for video production companies
       </h1>
