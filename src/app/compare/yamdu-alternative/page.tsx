@@ -8,7 +8,7 @@ const PATH = "/compare/yamdu-alternative";
 export const metadata: Metadata = marketingMetadata({
   title: "Yamdu alternative for corporate and branded video",
   description:
-    "Yamdu is built for scripted film and TV. UnitDeck runs video production companies: AI call sheets from the client brief, live crew confirmations and per-seat pricing.",
+    "Yamdu is built for scripted film and TV. UnitDeck runs video production companies: AI call sheets from the client brief, live crew confirmations and no limit on projects or crew.",
   path: PATH,
 });
 
@@ -41,29 +41,35 @@ export default function YamduAlternativePage() {
         edits. Nothing to import, nothing to break down.
       </p>
 
-      <h3 className="mt-6 text-base font-semibold">2. Pricing that fits weekly shoots</h3>
+      <h3 className="mt-6 text-base font-semibold">2. Projects are not metered</h3>
       <p className="mt-2 text-neutral-600">
-        As of June 2026, Yamdu&apos;s entry plan is $45 per month for a single user and a single
-        project, with each additional project costing another $45 per month, and the team plan is
-        $265 per month (or $199 billed annually). Metering by project punishes exactly the
-        companies that shoot weekly. {BRAND.name} prices per producer seat with unlimited
-        projects and unlimited crew recipients.
+        As of 14 December 2026,{" "}
+        <a
+          className="underline underline-offset-4"
+          href="https://www.yamdu.com/en/pricing/"
+          rel="noopener"
+        >
+          Yamdu&apos;s pricing page
+        </a>{" "}
+        lists its Flex plan at $45 per month for one user and one project, with each additional
+        project another $45 per month. Its Studio plan, with unlimited projects, is $199 per month
+        billed annually. On Flex, a company that starts a new production every week adds a project
+        every week. {BRAND.name} has no limit on the number of projects or crew recipients.
       </p>
 
-      <h3 className="mt-6 text-base font-semibold">3. Built to run the day, not just plan it</h3>
+      <h3 className="mt-6 text-base font-semibold">3. Built to run the shoot day</h3>
       <p className="mt-2 text-neutral-600">
-        Sending the call sheet is where Yamdu&apos;s job largely ends and {BRAND.name}&apos;s
-        keeps going: every crew member gets a personal no-login mobile page with their call time,
-        maps, parking and safety notes; they confirm with one tap; the producer watches
-        confirmations land in real time, chases stragglers with an AI-drafted nudge, and takes
-        check-ins on the morning of the shoot. The wrap report writes itself from what actually
-        happened.
+        {BRAND.name} keeps going after the call sheet is sent: every crew member gets a personal
+        no-login mobile page with their call time, maps, parking and safety notes; they confirm with
+        one tap; the producer watches confirmations land in real time, chases stragglers with an
+        AI-drafted nudge, and takes check-ins on the morning of the shoot. The wrap report writes
+        itself from what actually happened.
       </p>
 
       <h2 className="mt-10 text-xl font-semibold tracking-tight">Choose Yamdu if</h2>
       <p className="mt-3 text-neutral-600">
-        You make scripted drama, documentaries with large crews, or episodic TV and need
-        breakdowns, DOODs, budgeting and payroll in one enterprise system.
+        You make scripted drama, documentaries with large crews, or episodic TV and need breakdowns,
+        DOODs, budgeting and payroll in one enterprise system.
       </p>
       <h2 className="mt-6 text-xl font-semibold tracking-tight">Choose {BRAND.name} if</h2>
       <p className="mt-3 text-neutral-600">
